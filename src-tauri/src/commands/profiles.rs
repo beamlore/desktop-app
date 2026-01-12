@@ -24,7 +24,6 @@ fn get_beamng_base_path() -> Option<PathBuf> {
 }
 
 fn get_beamng_mods_path(_version: &str) -> Option<PathBuf> {
-    // BeamNG uses "current" folder for all versions
     get_beamng_base_path().map(|p| p.join("current").join("mods"))
 }
 
@@ -310,10 +309,11 @@ pub async fn sync_profile_to_beamng_internal(profile_id: String, version: String
         .ok_or("Profile not found")?;
 
     let mods_path = get_beamng_mods_path(&version).ok_or("Could not determine BeamNG mods path")?;
+    let beamlore_mods_path = mods_path.join("beamlore");
     let library_dir = get_library_dir().ok_or("Could not determine library directory")?;
 
-    if !mods_path.exists() {
-        fs::create_dir_all(&mods_path).map_err(|e| e.to_string())?;
+    if !beamlore_mods_path.exists() {
+        fs::create_dir_all(&beamlore_mods_path).map_err(|e| e.to_string())?;
     }
 
     if for_multiplayer {
@@ -322,8 +322,8 @@ pub async fn sync_profile_to_beamng_internal(profile_id: String, version: String
         disable_beammp_mod(&version)?;
     }
 
-    if mods_path.exists() {
-        for entry in fs::read_dir(&mods_path).map_err(|e| e.to_string())? {
+    if beamlore_mods_path.exists() {
+        for entry in fs::read_dir(&beamlore_mods_path).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
             let path = entry.path();
             if path.is_file() {
@@ -347,7 +347,7 @@ pub async fn sync_profile_to_beamng_internal(profile_id: String, version: String
                 } else {
                     format!("{}.disabled", library_mod.file_name)
                 };
-                let dest = mods_path.join(&dest_name);
+                let dest = beamlore_mods_path.join(&dest_name);
                 fs::copy(&source, &dest).map_err(|e| e.to_string())?;
             }
         }

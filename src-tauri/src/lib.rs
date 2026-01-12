@@ -62,6 +62,16 @@ pub fn run() {
             get_game_log_info,
             get_game_logs,
             open_game_log,
+            // Bridge (game communication)
+            get_game_bridge_status,
+            send_game_toast,
+            is_bridge_connected,
+            clear_bridge_commands,
+            is_companion_mod_installed,
+            get_companion_mod_version,
+            install_companion_mod,
+            uninstall_companion_mod,
+            debug_bridge_paths,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

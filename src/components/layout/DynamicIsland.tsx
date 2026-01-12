@@ -147,9 +147,11 @@ interface DynamicIslandProps {
   detected?: boolean;
   isGameRunning?: boolean;
   activeProfileName?: string;
+  mapName?: string | null;
+  vehicleName?: string | null;
 }
 
-export function DynamicIsland({ detected, isGameRunning }: DynamicIslandProps) {
+export function DynamicIsland({ detected, isGameRunning, mapName, vehicleName }: DynamicIslandProps) {
   const [isMaximized, setIsMaximized] = useState(false);
   const appWindow = getCurrentWindow();
   const island = useIsland();
@@ -180,6 +182,8 @@ export function DynamicIsland({ detected, isGameRunning }: DynamicIslandProps) {
   const isExpanded = island.state !== "idle";
   const isDragging = island.state === "dragging";
 
+  const hasGameInfo = isGameRunning && (mapName || vehicleName);
+
   const getIslandDimensions = () => {
     switch (island.state) {
       case "dragging":
@@ -190,7 +194,7 @@ export function DynamicIsland({ detected, isGameRunning }: DynamicIslandProps) {
       case "importing":
         return { width: 200, height: 40 };
       default:
-        return { width: 120, height: 32 };
+        return { width: hasGameInfo ? 220 : 120, height: 32 };
     }
   };
 
@@ -258,11 +262,27 @@ export function DynamicIsland({ detected, isGameRunning }: DynamicIslandProps) {
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
-                className="flex items-center justify-center"
+                className="flex items-center justify-center gap-2 px-2"
               >
-                <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
-                  {isGameRunning ? "Live" : detected ? "Ready" : "Offline"}
-                </span>
+                {hasGameInfo ? (
+                  <>
+                    <span className="text-[10px] font-medium text-zinc-200 truncate max-w-24">
+                      {mapName || "In Game"}
+                    </span>
+                    {vehicleName && (
+                      <>
+                        <span className="text-zinc-600 text-[10px]">|</span>
+                        <span className="text-[10px] text-zinc-400 truncate max-w-20">
+                          {vehicleName}
+                        </span>
+                      </>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+                    {isGameRunning ? "Live" : detected ? "Ready" : "Offline"}
+                  </span>
+                )}
               </motion.div>
             )}
 

@@ -129,6 +129,31 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     const MIN_LAUNCH_ANIMATION = 3000; // Minimum 3 seconds of tachometer animation
 
     try {
+      // Auto-install/update companion mod before launching
+      try {
+        const isInstalled = await invoke<boolean>("is_companion_mod_installed");
+        const currentVersion = isInstalled ? await invoke<string | null>("get_companion_mod_version") : null;
+        const expectedVersion = "1.0.8";
+
+        if (!isInstalled || currentVersion !== expectedVersion) {
+          await invoke("install_companion_mod");
+
+          // Small delay to ensure file is fully written
+          await new Promise(r => setTimeout(r, 500));
+
+          const { message } = await import("@tauri-apps/plugin-dialog");
+          await message(
+            isInstalled
+              ? `Companion mod updated to v${expectedVersion}.`
+              : "Beamlore companion mod installed. It enables in-game toasts and map/vehicle info.",
+            { title: "Companion Mod", kind: "info" }
+          );
+        }
+      } catch (e) {
+        const { message } = await import("@tauri-apps/plugin-dialog");
+        await message(`Install error: ${e}`, { title: "Error", kind: "error" });
+      }
+
       await invoke("launch_beamng", { profileId, version });
       set({ isGameRunning: true });
       // Reload to get updated last_played

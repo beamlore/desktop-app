@@ -1,0 +1,16 @@
+{
+  "name": "Beamlore Toast",
+  "description": "Toast notifications from Beamlore desktop app",
+  "author": "Beamlore Team",
+  "version": "1.0.0",
+  "directive": "beamloreToast",
+  "domElement": "<beamlore-toast></beamlore-toast>",
+  "css": {
+    "top": "20px",
+    "right": "20px",
+    "width": "420px",
+    "height": "120px"
+  },
+  "persistVisibility": true,
+  "defaultEnabled": true
+}

@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { DynamicIsland } from "./DynamicIsland";
 import { Sidebar } from "./Sidebar";
-import { useProfileStore } from "@/stores";
+import { useProfileStore, useBridgeStore } from "@/stores";
 import { useBeamNG } from "@/hooks";
 
 interface AppShellProps {
@@ -9,10 +9,20 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { profiles, activeProfileId, isGameRunning } = useProfileStore();
+  const { profiles, activeProfileId, isGameRunning: legacyGameRunning } = useProfileStore();
   const { detected } = useBeamNG();
+  const { gameStatus, isConnected, startPolling, stopPolling } = useBridgeStore();
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
+
+  useEffect(() => {
+    startPolling();
+    return () => stopPolling();
+  }, [startPolling, stopPolling]);
+
+  const isGameRunning = isConnected || legacyGameRunning;
+  const mapName = gameStatus?.level?.name;
+  const vehicleName = gameStatus?.vehicle?.name;
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-bg-base relative">
@@ -22,6 +32,8 @@ export function AppShell({ children }: AppShellProps) {
         detected={detected}
         isGameRunning={isGameRunning}
         activeProfileName={activeProfile?.name}
+        mapName={mapName}
+        vehicleName={vehicleName}
       />
 
       <div className="flex h-full overflow-hidden">
