@@ -16,10 +16,10 @@ function AuthInitializer() {
   return null;
 }
 
-function IslandStateConnector() {
+function IslandStateConnector({ fileDrop }: { fileDrop: ReturnType<typeof useFileDrop> }) {
   const island = useIsland();
   const { isLaunching } = useProfileStore();
-  const { isImporting, importStage, importComplete, importedCount, acknowledgeImport } = useFileDrop();
+  const { isImporting, importStage, importComplete, importedCount, acknowledgeImport } = fileDrop;
 
   useEffect(() => {
     if (isLaunching) {
@@ -47,7 +47,8 @@ function IslandStateConnector() {
 function AppContent() {
   const { currentPage } = useUIStore();
   const island = useIsland();
-  const { isImporting, importStage, importComplete, importedCount, acknowledgeImport } = useFileDrop();
+  const fileDrop = useFileDrop();
+  const { isImporting, importStage, importComplete, importedCount, acknowledgeImport } = fileDrop;
 
   const handleAcknowledge = () => {
     acknowledgeImport();
@@ -72,7 +73,7 @@ function AppContent() {
         onAcknowledge={handleAcknowledge}
       />
 
-      <IslandStateConnector />
+      <IslandStateConnector fileDrop={fileDrop} />
     </div>
   );
 }
