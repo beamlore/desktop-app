@@ -1,9 +1,86 @@
-<div class="beamlore-toast-wrapper" ng-show="visible">
-  <div class="beamlore-toast" ng-class="toastType">
-    <div class="toast-icon">{{icon}}</div>
-    <div class="toast-content">
-      <div class="toast-title">{{title}}</div>
-      <div class="toast-message">{{message}}</div>
+<div class="beamlore-toast-container">
+  <style>
+    .beamlore-toast-container {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      display: flex;
+      justify-content: flex-end;
+      padding: 10px;
+    }
+
+    .beamlore-toast {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      background: rgba(9, 9, 11, 0.95);
+      border: 1px solid rgba(249, 115, 22, 0.3);
+      border-left: 3px solid #f97316;
+      border-radius: 8px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      animation: beamloreSlideIn 0.3s ease-out;
+      pointer-events: auto;
+      max-width: 380px;
+    }
+
+    .beamlore-toast.success { border-left-color: #22c55e; }
+    .beamlore-toast.error { border-left-color: #ef4444; }
+    .beamlore-toast.warning { border-left-color: #eab308; }
+    .beamlore-toast.info { border-left-color: #f97316; }
+
+    .beamlore-toast-icon {
+      font-size: 20px;
+      width: 28px;
+      height: 28px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #f97316;
+      flex-shrink: 0;
+    }
+
+    .beamlore-toast.success .beamlore-toast-icon { color: #22c55e; }
+    .beamlore-toast.error .beamlore-toast-icon { color: #ef4444; }
+    .beamlore-toast.warning .beamlore-toast-icon { color: #eab308; }
+
+    .beamlore-toast-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .beamlore-toast-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #fafafa;
+      margin-bottom: 2px;
+    }
+
+    .beamlore-toast-message {
+      font-size: 13px;
+      color: #a1a1aa;
+      line-height: 1.4;
+    }
+
+    @keyframes beamloreSlideIn {
+      from {
+        opacity: 0;
+        transform: translateX(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+  </style>
+  <div class="beamlore-toast" ng-class="toastType" ng-show="visible">
+    <div class="beamlore-toast-icon">{{icon}}</div>
+    <div class="beamlore-toast-content">
+      <div class="beamlore-toast-title">{{title}}</div>
+      <div class="beamlore-toast-message">{{message}}</div>
     </div>
   </div>
 </div>

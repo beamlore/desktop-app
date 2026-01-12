@@ -1,5 +1,5 @@
 import { ChevronRight, Settings, Zap, Globe } from "lucide-react";
-import { useProfileStore, useLibraryStore, useUIStore, useBeamMPStore } from "@/stores";
+import { useProfileStore, useLibraryStore, useUIStore, useBeamMPStore, useBridgeStore } from "@/stores";
 import { useBeamNG } from "@/hooks";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
@@ -12,13 +12,12 @@ export function HomePage() {
     loadProfiles,
     launchBeamNG,
     isLaunching,
-    isGameRunning,
-    checkGameRunning,
   } = useProfileStore();
   const { mods: libraryMods, loadLibrary } = useLibraryStore();
   const { setPage } = useUIStore();
   const { detected, activeVersion } = useBeamNG();
   const { info: beammpInfo, detectBeamMP, launchMultiplayer, isLaunching: isLaunchingMP } = useBeamMPStore();
+  const { isConnected: isGameRunning } = useBridgeStore();
   const [multiplayerMode, setMultiplayerMode] = useState(false);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
@@ -27,16 +26,8 @@ export function HomePage() {
   useEffect(() => {
     loadProfiles();
     loadLibrary();
-    checkGameRunning();
     detectBeamMP();
   }, []);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      checkGameRunning();
-    }, 3000);
-    return () => clearInterval(interval);
-  }, [checkGameRunning]);
 
   const handleLaunch = async () => {
     if (!activeProfile || !activeVersion || isGameRunning) return;

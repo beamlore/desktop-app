@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { DynamicIsland } from "./DynamicIsland";
 import { Sidebar } from "./Sidebar";
 import { useProfileStore, useBridgeStore } from "@/stores";
@@ -9,9 +9,10 @@ interface AppShellProps {
 }
 
 export function AppShell({ children }: AppShellProps) {
-  const { profiles, activeProfileId, isGameRunning: legacyGameRunning } = useProfileStore();
+  const { profiles, activeProfileId } = useProfileStore();
   const { detected } = useBeamNG();
-  const { gameStatus, isConnected, startPolling, stopPolling } = useBridgeStore();
+  const { gameStatus, isConnected, startPolling, stopPolling, sendToast } = useBridgeStore();
+  const lastLevelLoaded = useRef(false);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
 
@@ -20,9 +21,21 @@ export function AppShell({ children }: AppShellProps) {
     return () => stopPolling();
   }, [startPolling, stopPolling]);
 
-  const isGameRunning = isConnected || legacyGameRunning;
   const mapName = gameStatus?.level?.name;
   const vehicleName = gameStatus?.vehicle?.name;
+  const levelLoaded = gameStatus?.level?.isLoaded ?? false;
+
+  useEffect(() => {
+    if (levelLoaded && !lastLevelLoaded.current) {
+      sendToast({
+        title: "Beamlore",
+        message: "Thanks for using Beamlore!",
+        icon: "info",
+        duration: 5000,
+      });
+    }
+    lastLevelLoaded.current = levelLoaded;
+  }, [levelLoaded, sendToast]);
 
   return (
     <div className="h-screen w-screen overflow-hidden bg-bg-base relative">
@@ -30,7 +43,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <DynamicIsland
         detected={detected}
-        isGameRunning={isGameRunning}
+        isGameRunning={isConnected}
         activeProfileName={activeProfile?.name}
         mapName={mapName}
         vehicleName={vehicleName}

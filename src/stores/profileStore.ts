@@ -9,9 +9,7 @@ interface ProfileStore {
   error: string | null;
   isSyncing: boolean;
   isLaunching: boolean;
-  isGameRunning: boolean;
 
-  // Actions
   loadProfiles: () => Promise<void>;
   createProfile: (name: string, icon?: string) => Promise<Profile>;
   updateProfile: (id: string, name?: string, icon?: string) => Promise<Profile>;
@@ -22,7 +20,6 @@ interface ProfileStore {
   toggleModInProfile: (profileId: string, modId: string) => Promise<Profile>;
   syncToBeamNG: (profileId: string, version: string) => Promise<void>;
   launchBeamNG: (profileId: string, version: string) => Promise<void>;
-  checkGameRunning: () => Promise<boolean>;
   exportProfile: (id: string, path: string, includeMods: boolean) => Promise<void>;
   importBeamloreFile: (path: string) => Promise<Profile>;
   getSyncDebugInfo: (profileId: string, version: string) => Promise<string>;
@@ -35,7 +32,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
   error: null,
   isSyncing: false,
   isLaunching: false,
-  isGameRunning: false,
 
   loadProfiles: async () => {
     set({ isLoading: true, error: null });
@@ -133,7 +129,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       try {
         const isInstalled = await invoke<boolean>("is_companion_mod_installed");
         const currentVersion = isInstalled ? await invoke<string | null>("get_companion_mod_version") : null;
-        const expectedVersion = "1.0.8";
+        const expectedVersion = "1.0.11";
 
         if (!isInstalled || currentVersion !== expectedVersion) {
           await invoke("install_companion_mod");
@@ -155,8 +151,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       }
 
       await invoke("launch_beamng", { profileId, version });
-      set({ isGameRunning: true });
-      // Reload to get updated last_played
       await get().loadProfiles();
     } catch (e) {
       set({ error: String(e) });
@@ -167,16 +161,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
         await new Promise((r) => setTimeout(r, MIN_LAUNCH_ANIMATION - elapsed));
       }
       set({ isLaunching: false });
-    }
-  },
-
-  checkGameRunning: async () => {
-    try {
-      const running = await invoke<boolean>("is_beamng_running");
-      set({ isGameRunning: running });
-      return running;
-    } catch {
-      return false;
     }
   },
 
