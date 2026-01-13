@@ -4,10 +4,11 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "WEBKIT_DISABLE_COMPOSITING_MODE=1 vite",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "tauri": "tauri"
+    "tauri": "WEBKIT_DISABLE_COMPOSITING_MODE=1 tauri",
+    "tauri:dev": "WEBKIT_DISABLE_COMPOSITING_MODE=1 tauri dev"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",
