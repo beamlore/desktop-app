@@ -1,9 +1,9 @@
-import { ChevronRight, Settings, Zap, Globe } from "lucide-react";
+import { ChevronRight, Settings, Zap, Globe, User } from "lucide-react";
 import { useProfileStore, useLibraryStore, useUIStore, useBeamMPStore, useBridgeStore } from "@/stores";
 import { useBeamNG } from "@/hooks";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { motion } from "framer-motion";
-import { EngineStartButton } from "@/components/ui";
+import { EngineStartButton, CarToggle } from "@/components/ui";
 
 export function HomePage() {
   const {
@@ -16,9 +16,8 @@ export function HomePage() {
   const { mods: libraryMods, loadLibrary } = useLibraryStore();
   const { setPage } = useUIStore();
   const { detected, activeVersion } = useBeamNG();
-  const { info: beammpInfo, detectBeamMP, launchMultiplayer, isLaunching: isLaunchingMP } = useBeamMPStore();
+  const { info: beammpInfo, detectBeamMP, launchMultiplayer, isLaunching: isLaunchingMP, multiplayerMode, setMultiplayerMode } = useBeamMPStore();
   const { isConnected: isGameRunning } = useBridgeStore();
-  const [multiplayerMode, setMultiplayerMode] = useState(false);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
   const beammpDetected = beammpInfo?.detected ?? false;
@@ -93,32 +92,29 @@ export function HomePage() {
             className="flex flex-col items-center"
           >
             {beammpDetected && (
-              <motion.button
+              <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                onClick={() => setMultiplayerMode(!multiplayerMode)}
-                className={`mb-6 flex items-center gap-2 px-4 py-2 rounded-full border transition-all duration-200 ${
-                  multiplayerMode
-                    ? "bg-accent-500/20 border-accent-500 text-accent-400"
-                    : "bg-bg-base/50 border-border-subtle text-text-muted hover:text-text-secondary hover:border-border-default"
-                }`}
+                className="mb-6 metal-panel rounded-lg px-4 py-3 flex items-center gap-4"
               >
-                <Globe className="w-4 h-4" strokeWidth={1.5} />
-                <span className="text-[11px] font-semibold uppercase tracking-wider">
-                  {multiplayerMode ? "Multiplayer" : "Singleplayer"}
-                </span>
-                <div
-                  className={`w-8 h-4 rounded-full relative transition-colors ${
-                    multiplayerMode ? "bg-accent-500" : "bg-bg-elevated"
-                  }`}
-                >
-                  <div
-                    className={`absolute top-0.5 w-3 h-3 rounded-full bg-white shadow transition-all ${
-                      multiplayerMode ? "left-4" : "left-0.5"
-                    }`}
-                  />
+                <div className={`flex items-center gap-2 ${!multiplayerMode ? "text-text-primary" : "text-text-muted"}`}>
+                  <User className="w-4 h-4" strokeWidth={1.5} />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider">
+                    Solo
+                  </span>
                 </div>
-              </motion.button>
+                <CarToggle
+                  checked={multiplayerMode}
+                  onChange={setMultiplayerMode}
+                  size="md"
+                />
+                <div className={`flex items-center gap-2 ${multiplayerMode ? "text-accent-400" : "text-text-muted"}`}>
+                  <Globe className="w-4 h-4" strokeWidth={1.5} />
+                  <span className="text-[11px] font-semibold uppercase tracking-wider">
+                    Online
+                  </span>
+                </div>
+              </motion.div>
             )}
 
             <EngineStartButton

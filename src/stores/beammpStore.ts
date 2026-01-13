@@ -7,6 +7,7 @@ interface BeamMPStore {
   info: BeamMPInfo | null;
   servers: BeamMPServer[];
   favorites: string[]; // Server IPs
+  multiplayerMode: boolean;
   isDetecting: boolean;
   isLoadingServers: boolean;
   isLaunching: boolean;
@@ -20,6 +21,7 @@ interface BeamMPStore {
   launchMultiplayer: (profileId: string, version: string) => Promise<void>;
   setLauncherPath: (path: string | null) => Promise<void>;
   toggleFavorite: (ip: string) => void;
+  setMultiplayerMode: (enabled: boolean) => void;
   setSearchQuery: (query: string) => void;
   setSortBy: (sort: "players" | "name" | "map") => void;
   setShowOfficial: (show: boolean) => void;
@@ -33,6 +35,7 @@ export const useBeamMPStore = create<BeamMPStore>()(
       info: null,
       servers: [],
       favorites: [],
+      multiplayerMode: false,
       isDetecting: false,
       isLoadingServers: false,
       isLaunching: false,
@@ -102,6 +105,7 @@ export const useBeamMPStore = create<BeamMPStore>()(
         }
       },
 
+      setMultiplayerMode: (enabled: boolean) => set({ multiplayerMode: enabled }),
       setSearchQuery: (query: string) => set({ searchQuery: query }),
       setSortBy: (sort) => set({ sortBy: sort }),
       setShowOfficial: (show) => set({ showOfficial: show }),
@@ -112,6 +116,7 @@ export const useBeamMPStore = create<BeamMPStore>()(
       name: "beammp-storage",
       partialize: (state) => ({
         favorites: state.favorites,
+        multiplayerMode: state.multiplayerMode,
         sortBy: state.sortBy,
         showOfficial: state.showOfficial,
         showEmpty: state.showEmpty,
