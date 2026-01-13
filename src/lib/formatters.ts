@@ -8,8 +8,8 @@ export function formatFileSize(bytes: number): string {
   return `${parseFloat((bytes / Math.pow(k, i)).toFixed(1))} ${units[i]}`;
 }
 
-export function formatDate(timestamp: number): string {
-  const date = new Date(timestamp * 1000);
+export function formatDate(timestamp: number | string): string {
+  const date = typeof timestamp === "string" ? new Date(timestamp) : new Date(timestamp * 1000);
   const now = new Date();
   const diff = now.getTime() - date.getTime();
 

@@ -104,7 +104,7 @@ export const useAuthStore = create<AuthState>()(
 
               console.log("[Auth] Token poll result:", JSON.stringify(tokenResult, null, 2));
 
-              const responseData = tokenResult.data;
+              const responseData = tokenResult.data as { user?: User; session?: { token?: string }; access_token?: string } | null;
               if (responseData && !tokenResult.error) {
                 console.log("[Auth] Authorization successful!");
                 polling = false;

@@ -12,7 +12,6 @@ import {
   RefreshCw,
   ChevronLeft,
   ChevronRight,
-  ExternalLink,
   User,
   Calendar,
   FileArchive,

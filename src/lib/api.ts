@@ -119,7 +119,7 @@ export interface ModsListParams {
 // Mods API (public endpoints)
 export const modsApi = {
   list: (params?: ModsListParams) =>
-    request<ModsListResponse>("/mods", { params }),
+    request<ModsListResponse>("/mods", { params: params as RequestOptions["params"] }),
 
   get: (slug: string) => request<ModDetail>(`/mods/${slug}`),
 
