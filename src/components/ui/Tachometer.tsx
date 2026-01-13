@@ -3,13 +3,9 @@ import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
 
 interface TachometerProps {
-  /** 0-100 progress value, or undefined for indeterminate "revving" */
   progress?: number;
-  /** Size variant */
   size?: "sm" | "md" | "lg";
-  /** Show the RPM text */
   showRpm?: boolean;
-  /** Custom label below */
   label?: string;
 }
 
@@ -31,7 +27,7 @@ export function Tachometer({
   const { width, height, strokeWidth, fontSize, labelSize } = sizes[size];
   const radius = (width - strokeWidth * 2) / 2 - 4;
   const circumference = 2 * Math.PI * radius;
-  const arcLength = circumference * 0.75; // 270 degree sweep
+  const arcLength = circumference * 0.75;
 
   const needleRotation = isIndeterminate
     ? -135 + (rpm / 100) * 270

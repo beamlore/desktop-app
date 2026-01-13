@@ -34,7 +34,7 @@ export function Gauge({
   const { stroke: strokeColor, glow, text } = colors[color];
 
   const circumference = 2 * Math.PI * radius;
-  const arcLength = circumference * 0.75; // 270 degree arc
+  const arcLength = circumference * 0.75;
   const progress = (percentage / 100) * arcLength;
 
   return (

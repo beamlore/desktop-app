@@ -3,6 +3,9 @@ use std::fs;
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 fn get_beamlore_data_dir() -> Option<PathBuf> {
     dirs::data_local_dir().map(|p| p.join("beamlore"))
 }
@@ -367,7 +370,6 @@ pub async fn is_beamng_running() -> Result<bool, String> {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
 
         let output = std::process::Command::new("tasklist")
             .args(["/FI", "IMAGENAME eq BeamNG.drive.x64.exe", "/NH"])
@@ -375,8 +377,7 @@ pub async fn is_beamng_running() -> Result<bool, String> {
             .output()
             .map_err(|e| e.to_string())?;
 
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        Ok(stdout.contains("BeamNG.drive.x64.exe"))
+        Ok(String::from_utf8_lossy(&output.stdout).contains("BeamNG.drive.x64.exe"))
     }
 
     #[cfg(not(target_os = "windows"))]
@@ -444,12 +445,15 @@ fn find_beamng_from_steam_libraries() -> Option<PathBuf> {
 }
 
 #[tauri::command]
-pub async fn launch_beamng(_app: tauri::AppHandle, profile_id: String, version: String) -> Result<(), String> {
+pub async fn launch_beamng(app: tauri::AppHandle, profile_id: String, version: String) -> Result<(), String> {
+    use crate::commands::bridge::install_companion_mod_internal;
+
     if is_beamng_running().await? {
         return Err("BeamNG is already running".to_string());
     }
 
     sync_profile_to_beamng(profile_id, version.clone()).await?;
+    install_companion_mod_internal(&app)?;
 
     let exe_path = find_beamng_executable()
         .ok_or("BeamNG.drive not found. Make sure it's installed via Steam.")?;

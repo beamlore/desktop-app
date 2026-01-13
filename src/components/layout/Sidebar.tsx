@@ -38,7 +38,6 @@ export function Sidebar() {
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        // Don't close if we're showing the device code
         if (!deviceAuth.isPolling) {
           setMenuOpen(false);
         }

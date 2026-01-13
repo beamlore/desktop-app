@@ -65,6 +65,7 @@ pub fn run() {
             // Bridge (game communication)
             get_game_bridge_status,
             send_game_toast,
+            send_beammp_connect,
             is_bridge_connected,
             clear_bridge_commands,
             is_companion_mod_installed,

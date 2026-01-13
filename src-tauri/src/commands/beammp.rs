@@ -1,6 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
+#[cfg(target_os = "windows")]
+const CREATE_NO_WINDOW: u32 = 0x08000000;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BeamMPInfo {
@@ -173,13 +176,17 @@ pub async fn fetch_beammp_servers() -> Result<Vec<BeamMPServer>, String> {
 }
 
 #[tauri::command]
-pub async fn launch_beammp(profile_id: String, version: String) -> Result<(), String> {
+pub async fn launch_beammp(
+    app: tauri::AppHandle,
+    profile_id: String,
+    version: String,
+) -> Result<(), String> {
+    use crate::commands::bridge::install_companion_mod_internal;
     use crate::commands::profiles::{is_beamng_running, sync_profile_to_beamng_internal};
 
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
 
         let launcher_path = find_beammp_launcher()
             .ok_or("BeamMP launcher not found. Please install it from beammp.com")?;
@@ -189,6 +196,7 @@ pub async fn launch_beammp(profile_id: String, version: String) -> Result<(), St
         }
 
         sync_profile_to_beamng_internal(profile_id, version, true).await?;
+        install_companion_mod_internal(&app)?;
 
         std::process::Command::new(&launcher_path)
             .creation_flags(CREATE_NO_WINDOW)
@@ -200,7 +208,7 @@ pub async fn launch_beammp(profile_id: String, version: String) -> Result<(), St
 
     #[cfg(not(target_os = "windows"))]
     {
-        let _ = (profile_id, version);
+        let _ = (app, profile_id, version);
         Err("BeamMP is only supported on Windows".to_string())
     }
 }
@@ -210,7 +218,6 @@ pub async fn is_beammp_running() -> Result<bool, String> {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x08000000;
 
         let output = std::process::Command::new("tasklist")
             .args(["/FI", "IMAGENAME eq BeamMP-Launcher.exe", "/NH"])
@@ -218,8 +225,7 @@ pub async fn is_beammp_running() -> Result<bool, String> {
             .output()
             .map_err(|e| e.to_string())?;
 
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        Ok(stdout.contains("BeamMP-Launcher.exe"))
+        Ok(String::from_utf8_lossy(&output.stdout).contains("BeamMP-Launcher.exe"))
     }
 
     #[cfg(not(target_os = "windows"))]

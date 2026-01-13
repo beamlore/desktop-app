@@ -6,8 +6,6 @@ interface LibraryStore {
   mods: LibraryMod[];
   isLoading: boolean;
   error: string | null;
-
-  // Actions
   loadLibrary: () => Promise<void>;
   importMod: (sourcePath: string) => Promise<LibraryMod>;
   deleteMod: (modId: string) => Promise<void>;

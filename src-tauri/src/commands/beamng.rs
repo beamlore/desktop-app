@@ -78,7 +78,6 @@ fn get_beamng_version(current_path: &std::path::Path) -> Option<String> {
         }
     }
 
-    // Fallback: check settings/version.json
     let settings_path = current_path.join("settings").join("version.json");
     if settings_path.exists() {
         if let Ok(content) = fs::read_to_string(&settings_path) {

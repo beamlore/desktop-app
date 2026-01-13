@@ -329,7 +329,6 @@ pub async fn download_and_import_mod(
         counter += 1;
     }
 
-    // rename fails across drives, so fallback to copy+delete
     fs::rename(&temp_path, &dest_path)
         .or_else(|_| fs::copy(&temp_path, &dest_path).and_then(|_| fs::remove_file(&temp_path)))
         .map_err(|e| format!("Failed to move to library: {}", e))?;

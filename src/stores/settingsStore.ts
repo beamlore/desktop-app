@@ -6,8 +6,6 @@ interface SettingsState {
   beamngInfo: BeamNGInfo | null;
   isDetecting: boolean;
   error: string | null;
-
-  // Actions
   detectBeamNG: () => Promise<void>;
   setActiveVersion: (version: string) => Promise<void>;
   openModsFolder: () => Promise<void>;

@@ -3,16 +3,91 @@ local M = {}
 local bridgePath = "/beamlore/"
 local statusPath = "/beamlore/status.json"
 local commandsPath = "/beamlore/commands.json"
-local lastCommandId = nil
+local processedCommandIds = {}
 local updateInterval = 1.5
 local timer = 0
 local sessionStartTime = nil
+
+local pendingBeamMPConnect = nil
+local beammpConnectRetries = 0
+local beammpConnectMaxRetries = 30
+local beammpConnectDelay = 0
 
 local function ensureBridgeFolder()
     if not FS:directoryExists(bridgePath) then
         FS:directoryCreate(bridgePath)
     end
     return true
+end
+
+local function isBeamMPReady()
+    local ok, result = pcall(function()
+        if not MPCoreNetwork then return false end
+        if not MPCoreNetwork.isLauncherConnected then return false end
+        return MPCoreNetwork.isLauncherConnected()
+    end)
+    return ok and result
+end
+
+local function tryBeamMPConnect()
+    if not pendingBeamMPConnect then return false end
+
+    if not isBeamMPReady() then
+        beammpConnectRetries = beammpConnectRetries + 1
+        if beammpConnectRetries >= beammpConnectMaxRetries then
+            log("W", "beamlore.bridge", "BeamMP connect timeout - launcher not ready after " .. beammpConnectMaxRetries .. " attempts")
+            guihooks.trigger("BeamloreToast", {
+                title = "Connection Failed",
+                message = "BeamMP launcher not ready. Please connect manually.",
+                icon = "error",
+                duration = 5000
+            })
+            pendingBeamMPConnect = nil
+            beammpConnectRetries = 0
+            beammpConnectDelay = 0
+        else
+            log("I", "beamlore.bridge", "Waiting for BeamMP launcher... attempt " .. beammpConnectRetries .. "/" .. beammpConnectMaxRetries)
+        end
+        return false
+    end
+
+    if beammpConnectDelay < 3 then
+        if beammpConnectDelay == 0 then
+            log("I", "beamlore.bridge", "BeamMP ready, waiting 3 seconds before connecting...")
+        end
+        beammpConnectDelay = beammpConnectDelay + updateInterval
+        return false
+    end
+
+    local server = pendingBeamMPConnect
+    pendingBeamMPConnect = nil
+    beammpConnectRetries = 0
+    beammpConnectDelay = 0
+
+    log("I", "beamlore.bridge", "Connecting to BeamMP server: " .. server.ip .. ":" .. server.port)
+
+    local ok, err = pcall(function()
+        MPCoreNetwork.connectToServer(server.ip, server.port, server.name or "Server", false)
+    end)
+
+    if ok then
+        guihooks.trigger("BeamloreToast", {
+            title = "Connecting",
+            message = "Joining " .. (server.name or "server") .. "...",
+            icon = "multiplayer",
+            duration = 3000
+        })
+    else
+        log("E", "beamlore.bridge", "Failed to connect to BeamMP server: " .. tostring(err))
+        guihooks.trigger("BeamloreToast", {
+            title = "Connection Failed",
+            message = "Could not connect to server",
+            icon = "error",
+            duration = 5000
+        })
+    end
+
+    return ok
 end
 
 local function getGameState()
@@ -129,12 +204,30 @@ local function processCommands()
     if not data or not data.commands then return end
 
     for _, cmd in ipairs(data.commands) do
-        if cmd.id and cmd.id ~= lastCommandId then
+        if cmd.id and not processedCommandIds[cmd.id] then
+            processedCommandIds[cmd.id] = true
+
             if cmd.type == "toast" and cmd.payload then
                 guihooks.trigger("BeamloreToast", cmd.payload)
+            elseif cmd.type == "beammp_connect" and cmd.payload then
+                if not pendingBeamMPConnect then
+                    log("I", "beamlore.bridge", "Received BeamMP connect command for: " .. (cmd.payload.ip or "unknown") .. ":" .. (cmd.payload.port or "unknown"))
+                    pendingBeamMPConnect = {
+                        ip = cmd.payload.ip,
+                        port = tonumber(cmd.payload.port) or 30814,
+                        name = cmd.payload.name
+                    }
+                    beammpConnectRetries = 0
+                    beammpConnectDelay = 0
+                end
             end
-            lastCommandId = cmd.id
         end
+    end
+
+    local count = 0
+    for _ in pairs(processedCommandIds) do count = count + 1 end
+    if count > 50 then
+        processedCommandIds = {}
     end
 end
 
@@ -164,6 +257,9 @@ function M.onUpdate(dtReal, dtSim, dtRaw)
         timer = 0
         writeStatus()
         processCommands()
+        if pendingBeamMPConnect then
+            tryBeamMPConnect()
+        end
     end
 end
 

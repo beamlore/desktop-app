@@ -10,7 +10,6 @@ fn get_beamng_base_path() -> Option<PathBuf> {
 }
 
 fn get_mods_path(_version: &str) -> Option<PathBuf> {
-    // BeamNG uses "current" folder for all versions
     get_beamng_base_path().map(|p| p.join("current").join("mods"))
 }
 

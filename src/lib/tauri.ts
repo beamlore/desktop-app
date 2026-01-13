@@ -86,3 +86,13 @@ export async function launchBeamMP(profileId: string, version: string): Promise<
 export async function isBeamMPRunning(): Promise<boolean> {
   return invoke("is_beammp_running");
 }
+
+export interface BeamMPConnectCommand {
+  ip: string;
+  port: number;
+  name?: string;
+}
+
+export async function sendBeamMPConnect(server: BeamMPConnectCommand): Promise<void> {
+  return invoke("send_beammp_connect", { server });
+}

@@ -26,8 +26,6 @@ interface AuthState {
   isLoading: boolean;
   isAuthenticated: boolean;
   deviceAuth: DeviceAuthState;
-
-  // Actions
   setUser: (user: User | null) => void;
   setSessionToken: (token: string | null) => void;
   setLoading: (loading: boolean) => void;
@@ -39,7 +37,6 @@ interface AuthState {
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:9999";
 
-// Create better-auth client with device authorization plugin
 const authClient = createAuthClient({
   baseURL: API_URL,
   plugins: [deviceAuthorizationClient()],
@@ -80,7 +77,6 @@ export const useAuthStore = create<AuthState>()(
           console.log("[Auth] Device code received:", data.user_code);
           console.log("[Auth] Verification URI:", data.verification_uri);
 
-          // Update state with device auth info
           set({
             deviceAuth: {
               userCode: data.user_code,
@@ -89,10 +85,8 @@ export const useAuthStore = create<AuthState>()(
             },
           });
 
-          // Open browser to verification page
           await openUrl(data.verification_uri);
 
-          // Start polling for token
           const pollInterval = (data.interval || 5) * 1000;
           let polling = true;
 
@@ -110,14 +104,11 @@ export const useAuthStore = create<AuthState>()(
 
               console.log("[Auth] Token poll result:", JSON.stringify(tokenResult, null, 2));
 
-              // Check for successful authorization
               const responseData = tokenResult.data;
               if (responseData && !tokenResult.error) {
                 console.log("[Auth] Authorization successful!");
                 polling = false;
 
-                // Extract user and session from response
-                // The response may have: { user, session } or { access_token, ... }
                 const user = responseData.user;
                 const sessionToken = responseData.session?.token || responseData.access_token;
 
@@ -135,7 +126,6 @@ export const useAuthStore = create<AuthState>()(
                   },
                 });
 
-                // If we didn't get user data, try to fetch it
                 if (!user && sessionToken) {
                   await get().checkSession();
                 }
@@ -147,13 +137,10 @@ export const useAuthStore = create<AuthState>()(
                 console.log("[Auth] Token poll error code:", errorCode);
 
                 if (errorCode === "authorization_pending") {
-                  // Continue polling
                   setTimeout(poll, pollInterval);
                 } else if (errorCode === "slow_down") {
-                  // Slow down polling
                   setTimeout(poll, pollInterval + 5000);
                 } else {
-                  // Authorization failed
                   console.error("[Auth] Authorization failed:", tokenResult.error);
                   polling = false;
                   set({
@@ -165,7 +152,6 @@ export const useAuthStore = create<AuthState>()(
                   });
                 }
               } else {
-                // No error but also no token - keep polling
                 setTimeout(poll, pollInterval);
               }
             } catch (err) {
@@ -174,7 +160,6 @@ export const useAuthStore = create<AuthState>()(
             }
           };
 
-          // Start polling
           setTimeout(poll, pollInterval);
         } catch (error) {
           console.error("[Auth] Failed to start login:", error);
@@ -202,7 +187,6 @@ export const useAuthStore = create<AuthState>()(
         const { sessionToken } = get();
 
         try {
-          // Call logout endpoint
           await fetch(`${API_URL}/api/auth/sign-out`, {
             method: "POST",
             headers: {
@@ -211,9 +195,7 @@ export const useAuthStore = create<AuthState>()(
             },
             credentials: "include",
           });
-        } catch {
-          // Ignore errors, just clear local state
-        }
+        } catch {}
 
         set({ user: null, sessionToken: null, isAuthenticated: false });
       },
@@ -230,7 +212,6 @@ export const useAuthStore = create<AuthState>()(
         }
 
         try {
-          // Use authClient.getSession with Bearer token (requires bearer plugin on backend)
           const result = await authClient.getSession({
             fetchOptions: {
               headers: {

@@ -81,6 +81,14 @@ pub struct ToastCommand {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct BeamMPConnectCommand {
+    pub ip: String,
+    pub port: u16,
+    pub name: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Command {
     id: String,
     #[serde(rename = "type")]
@@ -97,6 +105,36 @@ struct CommandsFile {
 }
 
 const STALE_THRESHOLD_MS: i64 = 5000;
+const MAX_COMMANDS: usize = 10;
+
+impl CommandsFile {
+    fn empty() -> Self {
+        Self {
+            timestamp: now_millis(),
+            commands: Vec::new(),
+            last_processed: None,
+        }
+    }
+
+    fn load(path: &PathBuf) -> Self {
+        if !path.exists() {
+            return Self::empty();
+        }
+        fs::read_to_string(path)
+            .ok()
+            .and_then(|content| serde_json::from_str(&content).ok())
+            .unwrap_or_else(Self::empty)
+    }
+
+    fn save(&mut self, path: &PathBuf) -> Result<(), String> {
+        self.timestamp = now_millis();
+        if self.commands.len() > MAX_COMMANDS {
+            self.commands = self.commands.split_off(self.commands.len() - MAX_COMMANDS);
+        }
+        let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
+        fs::write(path, json).map_err(|e| e.to_string())
+    }
+}
 
 #[tauri::command]
 pub async fn get_game_bridge_status() -> Result<Option<GameStatus>, String> {
@@ -125,47 +163,32 @@ pub async fn get_game_bridge_status() -> Result<Option<GameStatus>, String> {
 }
 
 #[tauri::command]
+pub async fn send_beammp_connect(server: BeamMPConnectCommand) -> Result<(), String> {
+    let commands_path = ensure_bridge_folder()?.join("commands.json");
+    let mut commands_file = CommandsFile::load(&commands_path);
+
+    commands_file.commands.retain(|cmd| cmd.cmd_type != "beammp_connect");
+    commands_file.commands.push(Command {
+        id: generate_command_id(),
+        cmd_type: "beammp_connect".to_string(),
+        payload: serde_json::to_value(server).map_err(|e| e.to_string())?,
+    });
+
+    commands_file.save(&commands_path)
+}
+
+#[tauri::command]
 pub async fn send_game_toast(toast: ToastCommand) -> Result<(), String> {
-    let bridge_path = ensure_bridge_folder()?;
-    let commands_path = bridge_path.join("commands.json");
+    let commands_path = ensure_bridge_folder()?.join("commands.json");
+    let mut commands_file = CommandsFile::load(&commands_path);
 
-    let mut commands_file = if commands_path.exists() {
-        let content = fs::read_to_string(&commands_path).map_err(|e| e.to_string())?;
-        serde_json::from_str(&content).unwrap_or_else(|_| CommandsFile {
-            timestamp: now_millis(),
-            commands: Vec::new(),
-            last_processed: None,
-        })
-    } else {
-        CommandsFile {
-            timestamp: now_millis(),
-            commands: Vec::new(),
-            last_processed: None,
-        }
-    };
-
-    let command = Command {
+    commands_file.commands.push(Command {
         id: generate_command_id(),
         cmd_type: "toast".to_string(),
         payload: serde_json::to_value(toast).map_err(|e| e.to_string())?,
-    };
+    });
 
-    commands_file.commands.push(command);
-    commands_file.timestamp = now_millis();
-
-    let cmd_len = commands_file.commands.len();
-    if cmd_len > 10 {
-        commands_file.commands = commands_file
-            .commands
-            .into_iter()
-            .skip(cmd_len - 10)
-            .collect();
-    }
-
-    let json = serde_json::to_string_pretty(&commands_file).map_err(|e| e.to_string())?;
-    fs::write(&commands_path, json).map_err(|e| e.to_string())?;
-
-    Ok(())
+    commands_file.save(&commands_path)
 }
 
 #[tauri::command]
@@ -226,8 +249,21 @@ pub async fn get_companion_mod_version() -> Result<Option<String>, String> {
     Ok(None)
 }
 
-#[tauri::command]
-pub async fn install_companion_mod(app: tauri::AppHandle) -> Result<(), String> {
+pub fn clear_beammp_connect_commands() -> Result<(), String> {
+    let commands_path = get_bridge_path()
+        .ok_or("Could not determine bridge path")?
+        .join("commands.json");
+
+    if !commands_path.exists() {
+        return Ok(());
+    }
+
+    let mut commands_file = CommandsFile::load(&commands_path);
+    commands_file.commands.retain(|cmd| cmd.cmd_type != "beammp_connect");
+    commands_file.save(&commands_path)
+}
+
+pub fn install_companion_mod_internal(app: &tauri::AppHandle) -> Result<(), String> {
     let mods_path = get_beamng_mods_path().ok_or("BeamNG mods folder not found")?;
 
     if !mods_path.exists() {
@@ -250,6 +286,11 @@ pub async fn install_companion_mod(app: tauri::AppHandle) -> Result<(), String> 
     }
 
     Ok(())
+}
+
+#[tauri::command]
+pub async fn install_companion_mod(app: tauri::AppHandle) -> Result<(), String> {
+    install_companion_mod_internal(&app)
 }
 
 #[tauri::command]

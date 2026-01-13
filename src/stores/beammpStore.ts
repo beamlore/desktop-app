@@ -6,7 +6,7 @@ import * as api from "@/lib/tauri";
 interface BeamMPStore {
   info: BeamMPInfo | null;
   servers: BeamMPServer[];
-  favorites: string[]; // Server IPs
+  favorites: string[];
   multiplayerMode: boolean;
   isDetecting: boolean;
   isLoadingServers: boolean;
@@ -19,6 +19,7 @@ interface BeamMPStore {
   detectBeamMP: () => Promise<void>;
   fetchServers: () => Promise<void>;
   launchMultiplayer: (profileId: string, version: string) => Promise<void>;
+  connectToServer: (server: BeamMPServer, profileId: string, version: string) => Promise<void>;
   setLauncherPath: (path: string | null) => Promise<void>;
   toggleFavorite: (ip: string) => void;
   setMultiplayerMode: (enabled: boolean) => void;
@@ -76,6 +77,30 @@ export const useBeamMPStore = create<BeamMPStore>()(
           await api.launchBeamMP(profileId, version);
         } catch (error) {
           const message = error instanceof Error ? error.message : "Failed to launch BeamMP";
+          set({ error: message });
+        } finally {
+          const elapsed = Date.now() - startTime;
+          if (elapsed < MIN_LAUNCH_ANIMATION) {
+            await new Promise((r) => setTimeout(r, MIN_LAUNCH_ANIMATION - elapsed));
+          }
+          set({ isLaunching: false });
+        }
+      },
+
+      connectToServer: async (server: BeamMPServer, profileId: string, version: string) => {
+        set({ isLaunching: true, error: null });
+        const startTime = Date.now();
+        const MIN_LAUNCH_ANIMATION = 3000;
+
+        try {
+          await api.sendBeamMPConnect({
+            ip: server.ip,
+            port: server.port,
+            name: server.name,
+          });
+          await api.launchBeamMP(profileId, version);
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "Failed to connect to server";
           set({ error: message });
         } finally {
           const elapsed = Date.now() - startTime;

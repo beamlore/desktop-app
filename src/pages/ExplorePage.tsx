@@ -163,16 +163,12 @@ export function ExplorePage() {
   const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState<ModType | null>(null);
   const [filterTag, setFilterTag] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortOption>("newest");
   const [page, setPage] = useState(0);
   const limit = 12;
-
-  // Selected mod for detail view
   const [selectedMod, setSelectedMod] = useState<ModDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -202,9 +198,7 @@ export function ExplorePage() {
     try {
       const data = await modsApi.getTags();
       setTags(data);
-    } catch {
-      // Tags are optional
-    }
+    } catch {}
   };
 
   useEffect(() => {
@@ -215,7 +209,6 @@ export function ExplorePage() {
     fetchMods();
   }, [fetchMods]);
 
-  // Reset page when filters change
   useEffect(() => {
     setPage(0);
   }, [searchQuery, filterType, filterTag, sortBy]);
@@ -238,14 +231,11 @@ export function ExplorePage() {
     setInstalling(true);
     try {
       const latestVersion = selectedMod.versions[0];
-
-      // Get download URL from API
       const { downloadUrl, fileName } = await modsApi.getDownloadUrl(
         selectedMod.id,
         latestVersion.id
       );
 
-      // Download and import via Tauri with registry metadata
       await invoke("download_and_import_mod", {
         url: downloadUrl,
         fileName,
@@ -257,10 +247,7 @@ export function ExplorePage() {
         },
       });
 
-      // Refresh library
       await loadLibrary();
-
-      // Close modal
       setSelectedMod(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to install mod");

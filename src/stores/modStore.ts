@@ -6,9 +6,7 @@ interface ModState {
   mods: ModInfo[];
   isLoading: boolean;
   error: string | null;
-  updatingMods: Set<string>; // Track mods being updated
-
-  // Actions
+  updatingMods: Set<string>;
   fetchMods: (version: string) => Promise<void>;
   toggleMod: (mod: ModInfo) => Promise<void>;
   deleteMod: (mod: ModInfo) => Promise<void>;
@@ -39,7 +37,6 @@ export const useModStore = create<ModState>((set, get) => ({
     const { updatingMods } = get();
     if (updatingMods.has(mod.id)) return;
 
-    // Mark as updating
     set({ updatingMods: new Set([...updatingMods, mod.id]) });
 
     try {
@@ -52,7 +49,6 @@ export const useModStore = create<ModState>((set, get) => ({
         updatingMods: new Set([...state.updatingMods].filter((id) => id !== mod.id)),
       }));
     } catch (error) {
-      // Remove from updating set on error
       set((state) => ({
         updatingMods: new Set([...state.updatingMods].filter((id) => id !== mod.id)),
         error: error instanceof Error ? error.message : "Failed to toggle mod",

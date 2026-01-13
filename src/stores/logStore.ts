@@ -9,8 +9,6 @@ interface LogStore {
   isLoadingApp: boolean;
   isLoadingGame: boolean;
   activeTab: "app" | "game";
-
-  // Actions
   setActiveTab: (tab: "app" | "game") => void;
   loadAppLogs: (limit?: number) => Promise<void>;
   loadGameLogs: (version: string, limit?: number) => Promise<void>;
@@ -63,9 +61,7 @@ export const useLogStore = create<LogStore>((set, get) => ({
     try {
       const entry = await invoke<LogEntry>("add_app_log", { level, message, details });
       set({ appLogs: [entry, ...get().appLogs] });
-    } catch {
-      // Silent fail for logging
-    }
+    } catch {}
   },
 
   clearAppLogs: async () => {

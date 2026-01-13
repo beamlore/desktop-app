@@ -24,15 +24,12 @@ export function GearShifter({
   const [isShifting, setIsShifting] = useState(false);
 
   const currentIndex = positions.findIndex((p) => p.id === selectedId);
-  const maxPositions = Math.min(positions.length, 6); // Max 6 gears
+  const maxPositions = Math.min(positions.length, 6);
 
   const getGearPosition = (index: number) => {
     const col = Math.floor(index / 2);
     const row = index % 2;
-    return {
-      x: col * 36, // 36px spacing
-      y: row * 28, // 28px spacing
-    };
+    return { x: col * 36, y: row * 28 };
   };
 
   const handleGearSelect = async (id: string) => {

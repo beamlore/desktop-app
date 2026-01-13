@@ -52,7 +52,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     const profiles = [...get().profiles, profile];
     set({
       profiles,
-      // If this is the first profile, it becomes active
       activeProfileId: profiles.length === 1 ? profile.id : get().activeProfileId
     });
     return profile;
@@ -110,7 +109,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     set({ isSyncing: true, error: null });
     try {
       await invoke("sync_profile_to_beamng", { profileId, version });
-      // Reload to get updated last_played
       await get().loadProfiles();
     } catch (e) {
       set({ error: String(e) });
@@ -122,10 +120,9 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
   launchBeamNG: async (profileId, version) => {
     set({ isLaunching: true, error: null });
     const startTime = Date.now();
-    const MIN_LAUNCH_ANIMATION = 3000; // Minimum 3 seconds of tachometer animation
+    const MIN_LAUNCH_ANIMATION = 3000;
 
     try {
-      // Auto-install/update companion mod before launching
       try {
         const isInstalled = await invoke<boolean>("is_companion_mod_installed");
         const currentVersion = isInstalled ? await invoke<string | null>("get_companion_mod_version") : null;
@@ -133,8 +130,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
 
         if (!isInstalled || currentVersion !== expectedVersion) {
           await invoke("install_companion_mod");
-
-          // Small delay to ensure file is fully written
           await new Promise(r => setTimeout(r, 500));
 
           const { message } = await import("@tauri-apps/plugin-dialog");
@@ -155,7 +150,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
     } catch (e) {
       set({ error: String(e) });
     } finally {
-      // Ensure minimum animation time for the ignition feel
       const elapsed = Date.now() - startTime;
       if (elapsed < MIN_LAUNCH_ANIMATION) {
         await new Promise((r) => setTimeout(r, MIN_LAUNCH_ANIMATION - elapsed));

@@ -11,13 +11,9 @@ interface UIState {
   deleteConfirmMod: string | null;
   createProfileModalOpen: boolean;
   deleteProfileId: string | null;
-
-  // Search & filter
   searchQuery: string;
   filterEnabled: "all" | "enabled" | "disabled";
   filterType: string | null;
-
-  // Actions
   setPage: (page: Page) => void;
   openImportModal: (preview: ModPreview, path: string) => void;
   closeImportModal: () => void;

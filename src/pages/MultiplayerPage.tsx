@@ -185,7 +185,7 @@ export function MultiplayerPage() {
     showEmpty,
     detectBeamMP,
     fetchServers,
-    launchMultiplayer,
+    connectToServer,
     toggleFavorite,
     setSearchQuery,
     setSortBy,
@@ -245,7 +245,7 @@ export function MultiplayerPage() {
     return result;
   }, [servers, searchQuery, sortBy, showOfficial, showEmpty, favorites]);
 
-  const handleConnect = async (_server: BeamMPServer) => {
+  const handleConnect = async (server: BeamMPServer) => {
     if (!activeProfileId) {
       useBeamMPStore.setState({ error: "No profile selected. Please create a profile first." });
       return;
@@ -254,7 +254,7 @@ export function MultiplayerPage() {
       useBeamMPStore.setState({ error: "BeamNG.drive not detected. Please launch the game once first." });
       return;
     }
-    await launchMultiplayer(activeProfileId, beamngInfo.activeVersion);
+    await connectToServer(server, activeProfileId, beamngInfo.activeVersion);
   };
 
   if (!isDetecting && !info?.detected) {

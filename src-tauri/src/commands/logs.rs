@@ -160,7 +160,7 @@ pub async fn get_game_logs(_version: String, limit: Option<usize>) -> Result<Vec
 
         entries.push(LogEntry {
             id: format!("game-current-{}", line_num),
-            timestamp: 0, // BeamNG logs don't always have timestamps we can parse easily
+            timestamp: 0,
             level,
             source: LogSource::Game,
             message,
@@ -174,7 +174,6 @@ pub async fn get_game_logs(_version: String, limit: Option<usize>) -> Result<Vec
     Ok(entries)
 }
 
-/// Categorize log line by keywords
 fn parse_beamng_log_line(line: &str) -> (LogLevel, String) {
     let lower = line.to_lowercase();
 

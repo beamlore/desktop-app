@@ -127,9 +127,7 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
     if (!get().companionModInstalled) {
       try {
         await get().installCompanionMod();
-      } catch {
-        // Silent fail - user can manually install from settings
-      }
+      } catch {}
     }
   },
 }));
