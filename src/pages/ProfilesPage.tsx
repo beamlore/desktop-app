@@ -477,7 +477,12 @@ export function ProfilesPage() {
                           if (e.key === "Escape") setEditingName(null);
                         }}
                         autoFocus
-                        className="h-8 px-3 rounded-md bg-bg-base text-[14px] text-text-primary border border-accent-500 focus:outline-none w-[180px]"
+                        className="h-8 px-3 rounded-md text-[14px] text-text-primary focus:outline-none w-[180px]"
+                        style={{
+                          background: "linear-gradient(180deg, #0a0a0b 0%, #111213 100%)",
+                          boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4), 0 0 0 1px rgba(249,115,22,0.5)",
+                          border: "1px solid rgba(249,115,22,0.3)",
+                        }}
                       />
                       <button
                         onClick={() => handleRename(profile.id)}
@@ -700,7 +705,12 @@ export function ProfilesPage() {
                             {availableMods.map((mod) => (
                               <div
                                 key={mod.id}
-                                className="group flex items-center gap-3 px-3 py-2.5 rounded-md bg-bg-base/50 hover:bg-bg-base border border-transparent hover:border-border-subtle transition-all"
+                                className="group flex items-center gap-3 px-3 py-2.5 rounded-md transition-all"
+                                style={{
+                                  background: "linear-gradient(180deg, #111213 0%, #0d0e0f 100%)",
+                                  boxShadow: "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.02)",
+                                  border: "1px solid rgba(255,255,255,0.04)",
+                                }}
                               >
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[12px] font-medium text-text-secondary truncate">
@@ -714,7 +724,12 @@ export function ProfilesPage() {
                                   onClick={() =>
                                     addModToProfile(profile.id, mod.id)
                                   }
-                                  className="px-3 py-1.5 rounded-md text-[9px] font-bold uppercase tracking-wider text-dash-500 bg-dash-muted hover:bg-dash-500/20 transition-colors"
+                                  className="px-3 py-1.5 rounded-md text-[9px] font-bold uppercase tracking-wider text-dash-400 transition-all"
+                                  style={{
+                                    background: "linear-gradient(180deg, rgba(59,130,246,0.15) 0%, rgba(37,99,235,0.1) 100%)",
+                                    boxShadow: "inset 0 1px 0 rgba(255,255,255,0.08)",
+                                    border: "1px solid rgba(59,130,246,0.25)",
+                                  }}
                                 >
                                   Install
                                 </button>
@@ -795,7 +810,12 @@ export function ProfilesPage() {
                   onChange={(e) => setNewProfileName(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleCreate()}
                   autoFocus
-                  className="flex-1 h-14 px-4 rounded-lg bg-bg-base text-[14px] text-text-primary border border-border-subtle placeholder:text-text-muted focus:outline-none focus:border-accent-500 transition-colors"
+                  className="flex-1 h-14 px-4 rounded-lg text-[14px] text-text-primary placeholder:text-text-muted focus:outline-none transition-colors"
+                  style={{
+                    background: "linear-gradient(180deg, #0a0a0b 0%, #111213 100%)",
+                    boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+                    border: "1px solid rgba(255,255,255,0.06)",
+                  }}
                 />
               </div>
               <div className="flex justify-end gap-2">

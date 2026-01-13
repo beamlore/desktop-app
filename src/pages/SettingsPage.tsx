@@ -37,7 +37,14 @@ export function SettingsPage() {
     <div className="flex flex-col h-full">
       <header className="px-5 py-4 border-b border-border-subtle bg-bg-base/50 pt-10">
         <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-bg-elevated flex items-center justify-center border border-border-subtle">
+          <div
+            className="w-8 h-8 rounded-lg flex items-center justify-center"
+            style={{
+              background: "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+              boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+              border: "1px solid #333",
+            }}
+          >
             <Settings className="w-4 h-4 text-text-tertiary" strokeWidth={2} />
           </div>
           <div>
@@ -190,7 +197,12 @@ export function SettingsPage() {
                       href="https://beammp.com"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-md text-[11px] font-semibold text-accent-500 bg-accent-muted hover:bg-accent-500/20 transition-colors"
+                      className="flex items-center gap-1.5 px-3 py-2 rounded-md text-[11px] font-semibold text-accent-400 transition-all"
+                      style={{
+                        background: "linear-gradient(180deg, rgba(249,115,22,0.2) 0%, rgba(194,65,12,0.15) 100%)",
+                        boxShadow: "0 0 8px rgba(249,115,22,0.15), inset 0 1px 0 rgba(255,255,255,0.1)",
+                        border: "1px solid rgba(249,115,22,0.3)",
+                      }}
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       Get BeamMP
@@ -198,7 +210,12 @@ export function SettingsPage() {
                   )}
                   <button
                     onClick={handleBrowseBeamMP}
-                    className="px-3 py-2 rounded-md text-[11px] font-semibold text-text-secondary hover:text-text-primary bg-bg-elevated hover:bg-bg-muted transition-colors"
+                    className="px-3 py-2 rounded-md text-[11px] font-semibold text-text-secondary transition-all"
+                    style={{
+                      background: "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                      boxShadow: "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                      border: "1px solid #333",
+                    }}
                   >
                     Browse...
                   </button>
@@ -269,7 +286,14 @@ interface PathRowProps {
 function PathRow({ icon: Icon, label, path, onOpen, isLast }: PathRowProps) {
   return (
     <div className={`flex items-center gap-3 px-4 py-3 ${!isLast ? "border-b border-border-subtle" : ""}`}>
-      <div className="w-8 h-8 rounded-md bg-bg-elevated flex items-center justify-center">
+      <div
+        className="w-8 h-8 rounded-md flex items-center justify-center"
+        style={{
+          background: "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+          boxShadow: "inset 0 1px 2px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+          border: "1px solid #333",
+        }}
+      >
         <Icon className="w-4 h-4 text-text-muted" strokeWidth={1.5} />
       </div>
 

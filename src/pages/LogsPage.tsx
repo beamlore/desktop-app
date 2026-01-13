@@ -103,29 +103,46 @@ export function LogsPage() {
         <div className="flex items-center gap-3">
           <h1 className="text-[15px] font-semibold text-text-primary">Logs</h1>
 
-          <div className="flex items-center bg-bg-base rounded-lg p-0.5">
+          <div
+            className="flex items-center rounded-lg p-0.5"
+            style={{
+              background: "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+              boxShadow: "inset 0 2px 4px rgba(0,0,0,0.5), 0 1px 0 rgba(255,255,255,0.05)",
+              border: "1px solid #333",
+            }}
+          >
             <button
               onClick={() => setActiveTab("app")}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors duration-150 ${
-                activeTab === "app"
-                  ? "bg-bg-elevated text-text-primary"
-                  : "text-text-tertiary hover:text-text-secondary"
-              }`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-all duration-150"
+              style={{
+                background: activeTab === "app"
+                  ? "linear-gradient(180deg, #f97316 0%, #c2410c 100%)"
+                  : "transparent",
+                boxShadow: activeTab === "app"
+                  ? "0 0 8px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)"
+                  : "none",
+                color: activeTab === "app" ? "white" : undefined,
+              }}
             >
-              <Activity className="w-3.5 h-3.5" strokeWidth={1.5} />
-              Activity
+              <Activity className={`w-3.5 h-3.5 ${activeTab === "app" ? "text-white" : "text-text-muted"}`} strokeWidth={1.5} />
+              <span className={activeTab === "app" ? "text-white" : "text-text-muted"}>Activity</span>
             </button>
             <button
               onClick={() => setActiveTab("game")}
               disabled={!activeVersion}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-colors duration-150 disabled:opacity-40 ${
-                activeTab === "game"
-                  ? "bg-bg-elevated text-text-primary"
-                  : "text-text-tertiary hover:text-text-secondary"
-              }`}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium transition-all duration-150 disabled:opacity-40"
+              style={{
+                background: activeTab === "game"
+                  ? "linear-gradient(180deg, #f97316 0%, #c2410c 100%)"
+                  : "transparent",
+                boxShadow: activeTab === "game"
+                  ? "0 0 8px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)"
+                  : "none",
+                color: activeTab === "game" ? "white" : undefined,
+              }}
             >
-              <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
-              Game Log
+              <FileText className={`w-3.5 h-3.5 ${activeTab === "game" ? "text-white" : "text-text-muted"}`} strokeWidth={1.5} />
+              <span className={activeTab === "game" ? "text-white" : "text-text-muted"}>Game Log</span>
             </button>
           </div>
         </div>

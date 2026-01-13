@@ -284,15 +284,31 @@ export function LibraryPage() {
             >
               <button
                 onClick={() => setViewMode("grid")}
-                className={`p-2 rounded transition-all duration-150 ${viewMode === "grid" ? "bg-bg-elevated text-accent-500" : "text-text-muted hover:text-text-tertiary"}`}
+                className="p-2 rounded-sm transition-all duration-150"
+                style={{
+                  background: viewMode === "grid"
+                    ? "linear-gradient(180deg, #f97316 0%, #c2410c 100%)"
+                    : "transparent",
+                  boxShadow: viewMode === "grid"
+                    ? "0 0 8px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)"
+                    : "none",
+                }}
               >
-                <Grid3X3 className="w-3.5 h-3.5" strokeWidth={2} />
+                <Grid3X3 className={`w-3.5 h-3.5 ${viewMode === "grid" ? "text-white" : "text-text-muted"}`} strokeWidth={2} />
               </button>
               <button
                 onClick={() => setViewMode("list")}
-                className={`p-2 rounded transition-all duration-150 ${viewMode === "list" ? "bg-bg-elevated text-accent-500" : "text-text-muted hover:text-text-tertiary"}`}
+                className="p-2 rounded-sm transition-all duration-150"
+                style={{
+                  background: viewMode === "list"
+                    ? "linear-gradient(180deg, #f97316 0%, #c2410c 100%)"
+                    : "transparent",
+                  boxShadow: viewMode === "list"
+                    ? "0 0 8px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)"
+                    : "none",
+                }}
               >
-                <List className="w-3.5 h-3.5" strokeWidth={2} />
+                <List className={`w-3.5 h-3.5 ${viewMode === "list" ? "text-white" : "text-text-muted"}`} strokeWidth={2} />
               </button>
             </div>
 
@@ -317,7 +333,12 @@ export function LibraryPage() {
               placeholder="Search parts..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-10 pr-3 rounded-lg bg-bg-base text-[12px] text-text-primary border border-border-subtle placeholder:text-text-muted focus:outline-none focus:border-accent-500/50 transition-colors duration-150"
+              className="w-full h-9 pl-10 pr-3 rounded-lg text-[12px] text-text-primary placeholder:text-text-muted focus:outline-none transition-colors duration-150"
+              style={{
+                background: "linear-gradient(180deg, #0a0a0b 0%, #111213 100%)",
+                boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
             />
             {searchQuery && (
               <button
@@ -332,11 +353,18 @@ export function LibraryPage() {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setFilterType(null)}
-              className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors ${
-                !filterType
-                  ? "bg-accent-muted text-accent-500 border border-accent-500/30"
-                  : "text-text-muted hover:text-text-tertiary hover:bg-bg-elevated"
+              className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-all ${
+                !filterType ? "text-accent-400" : "text-text-muted"
               }`}
+              style={{
+                background: !filterType
+                  ? "linear-gradient(180deg, rgba(249,115,22,0.2) 0%, rgba(194,65,12,0.15) 100%)"
+                  : "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                boxShadow: !filterType
+                  ? "0 0 8px rgba(249,115,22,0.2), inset 0 1px 0 rgba(255,255,255,0.1)"
+                  : "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                border: !filterType ? "1px solid rgba(249,115,22,0.3)" : "1px solid #333",
+              }}
             >
               All
             </button>
@@ -345,17 +373,25 @@ export function LibraryPage() {
                 const config = modTypeConfig[type];
                 const count = typeCounts[type] || 0;
                 if (count === 0) return null;
+                const isActive = filterType === type;
                 return (
                   <button
                     key={type}
                     onClick={() =>
                       setFilterType(filterType === type ? null : type)
                     }
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors ${
-                      filterType === type
-                        ? `${config.bg} ${config.color} ${config.border} border`
-                        : "text-text-muted hover:text-text-tertiary hover:bg-bg-elevated"
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-all ${
+                      isActive ? config.color : "text-text-muted"
                     }`}
+                    style={{
+                      background: isActive
+                        ? "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%)"
+                        : "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                      boxShadow: isActive
+                        ? "inset 0 1px 0 rgba(255,255,255,0.1), 0 1px 0 rgba(255,255,255,0.03)"
+                        : "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                      border: isActive ? `1px solid currentColor` : "1px solid #333",
+                    }}
                   >
                     <config.icon className="w-3 h-3" strokeWidth={2} />
                     {count}

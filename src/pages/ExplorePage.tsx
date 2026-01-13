@@ -293,7 +293,12 @@ export function ExplorePage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
-              className="h-9 px-3 rounded-lg bg-bg-base text-[11px] text-text-primary border border-border-subtle focus:outline-none focus:border-accent-500/50 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-lg text-[11px] text-text-primary focus:outline-none transition-colors cursor-pointer"
+              style={{
+                background: "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                boxShadow: "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                border: "1px solid #333",
+              }}
             >
               {sortOptions.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -323,7 +328,12 @@ export function ExplorePage() {
               placeholder="Search mods..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-10 pr-3 rounded-lg bg-bg-base text-[12px] text-text-primary border border-border-subtle placeholder:text-text-muted focus:outline-none focus:border-accent-500/50 transition-colors duration-150"
+              className="w-full h-9 pl-10 pr-3 rounded-lg text-[12px] text-text-primary placeholder:text-text-muted focus:outline-none transition-colors duration-150"
+              style={{
+                background: "linear-gradient(180deg, #0a0a0b 0%, #111213 100%)",
+                boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
             />
             {searchQuery && (
               <button
@@ -338,25 +348,40 @@ export function ExplorePage() {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => setFilterType(null)}
-              className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors ${
-                !filterType
-                  ? "bg-accent-muted text-accent-500 border border-accent-500/30"
-                  : "text-text-muted hover:text-text-tertiary hover:bg-bg-elevated"
+              className={`px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-all ${
+                !filterType ? "text-accent-400" : "text-text-muted"
               }`}
+              style={{
+                background: !filterType
+                  ? "linear-gradient(180deg, rgba(249,115,22,0.2) 0%, rgba(194,65,12,0.15) 100%)"
+                  : "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                boxShadow: !filterType
+                  ? "0 0 8px rgba(249,115,22,0.2), inset 0 1px 0 rgba(255,255,255,0.1)"
+                  : "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                border: !filterType ? "1px solid rgba(249,115,22,0.3)" : "1px solid #333",
+              }}
             >
               All
             </button>
             {(["vehicle", "map", "ui", "mixed"] as ModType[]).map((type) => {
               const config = modTypeConfig[type];
+              const isActive = filterType === type;
               return (
                 <button
                   key={type}
                   onClick={() => setFilterType(filterType === type ? null : type)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-colors ${
-                    filterType === type
-                      ? `${config.bg} ${config.color} ${config.border} border`
-                      : "text-text-muted hover:text-text-tertiary hover:bg-bg-elevated"
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[10px] font-semibold uppercase tracking-wider transition-all ${
+                    isActive ? config.color : "text-text-muted"
                   }`}
+                  style={{
+                    background: isActive
+                      ? "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.03) 100%)"
+                      : "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                    boxShadow: isActive
+                      ? "inset 0 1px 0 rgba(255,255,255,0.1), 0 1px 0 rgba(255,255,255,0.03)"
+                      : "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                    border: isActive ? "1px solid currentColor" : "1px solid #333",
+                  }}
                 >
                   <config.icon className="w-3 h-3" strokeWidth={2} />
                   {config.label}
@@ -368,19 +393,29 @@ export function ExplorePage() {
 
         {tags.length > 0 && (
           <div className="flex items-center gap-1.5 mt-3 overflow-x-auto">
-            {tags.map((tag) => (
-              <button
-                key={tag.id}
-                onClick={() => setFilterTag(filterTag === tag.id ? null : tag.id)}
-                className={`px-2 py-1 rounded text-[10px] whitespace-nowrap transition-colors ${
-                  filterTag === tag.id
-                    ? "bg-accent-muted text-accent-400 border border-accent-500/30"
-                    : "bg-bg-elevated text-text-tertiary hover:text-text-secondary"
-                }`}
-              >
-                {tag.name}
-              </button>
-            ))}
+            {tags.map((tag) => {
+              const isActive = filterTag === tag.id;
+              return (
+                <button
+                  key={tag.id}
+                  onClick={() => setFilterTag(filterTag === tag.id ? null : tag.id)}
+                  className={`px-2 py-1 rounded text-[10px] whitespace-nowrap transition-all ${
+                    isActive ? "text-accent-400" : "text-text-tertiary"
+                  }`}
+                  style={{
+                    background: isActive
+                      ? "linear-gradient(180deg, rgba(249,115,22,0.15) 0%, rgba(194,65,12,0.1) 100%)"
+                      : "linear-gradient(180deg, #1a1a1a 0%, #141414 100%)",
+                    boxShadow: isActive
+                      ? "0 0 6px rgba(249,115,22,0.15), inset 0 1px 0 rgba(255,255,255,0.08)"
+                      : "inset 0 1px 2px rgba(0,0,0,0.2), 0 1px 0 rgba(255,255,255,0.02)",
+                    border: isActive ? "1px solid rgba(249,115,22,0.25)" : "1px solid #2a2a2a",
+                  }}
+                >
+                  {tag.name}
+                </button>
+              );
+            })}
           </div>
         )}
       </header>

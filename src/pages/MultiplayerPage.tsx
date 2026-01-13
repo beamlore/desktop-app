@@ -149,7 +149,12 @@ function ServerCard({
                 onConnect();
               }}
               disabled={isConnecting}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider text-white bg-accent-500 hover:bg-accent-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors press-effect"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-md text-[11px] font-bold uppercase tracking-wider text-white disabled:opacity-50 disabled:cursor-not-allowed transition-all press-effect"
+              style={{
+                background: "linear-gradient(180deg, #f97316 0%, #c2410c 100%)",
+                boxShadow: "0 0 12px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+                border: "1px solid #ea580c",
+              }}
             >
               {isConnecting ? (
                 <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -285,14 +290,24 @@ export function MultiplayerPage() {
             href="https://beammp.com"
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-5 py-2.5 rounded-md text-[12px] font-bold uppercase tracking-wider text-white bg-accent-500 hover:bg-accent-600 transition-colors"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-md text-[12px] font-bold uppercase tracking-wider text-white transition-all"
+            style={{
+              background: "linear-gradient(180deg, #f97316 0%, #c2410c 100%)",
+              boxShadow: "0 0 15px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)",
+              border: "1px solid #ea580c",
+            }}
           >
             <ExternalLink className="w-4 h-4" />
             Get BeamMP
           </a>
           <button
             onClick={() => detectBeamMP()}
-            className="mt-4 px-4 py-2 rounded-md text-[11px] font-semibold text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
+            className="mt-4 px-4 py-2 rounded-md text-[11px] font-semibold text-text-secondary transition-all"
+            style={{
+              background: "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+              boxShadow: "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+              border: "1px solid #333",
+            }}
           >
             Check Again
           </button>
@@ -323,7 +338,12 @@ export function MultiplayerPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as "players" | "name" | "map")}
-              className="h-9 px-3 rounded-lg bg-bg-base text-[11px] text-text-primary border border-border-subtle focus:outline-none focus:border-accent-500/50 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-lg text-[11px] text-text-primary focus:outline-none transition-colors cursor-pointer"
+              style={{
+                background: "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                boxShadow: "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                border: "1px solid #333",
+              }}
             >
               <option value="players">Most Players</option>
               <option value="name">Name</option>
@@ -332,11 +352,16 @@ export function MultiplayerPage() {
 
             <button
               onClick={() => setShowFilters(!showFilters)}
-              className={`p-2 rounded-md transition-colors ${
-                showFilters
-                  ? "text-accent-500 bg-accent-muted"
-                  : "text-text-muted hover:text-text-tertiary hover:bg-bg-elevated"
-              }`}
+              className={`p-2 rounded-md transition-all ${showFilters ? "text-accent-400" : "text-text-muted"}`}
+              style={{
+                background: showFilters
+                  ? "linear-gradient(180deg, rgba(249,115,22,0.2) 0%, rgba(194,65,12,0.15) 100%)"
+                  : "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                boxShadow: showFilters
+                  ? "0 0 8px rgba(249,115,22,0.2), inset 0 1px 0 rgba(255,255,255,0.1)"
+                  : "inset 0 1px 2px rgba(0,0,0,0.3), 0 1px 0 rgba(255,255,255,0.03)",
+                border: showFilters ? "1px solid rgba(249,115,22,0.3)" : "1px solid #333",
+              }}
               title="Filters"
             >
               <Filter className="w-4 h-4" strokeWidth={1.5} />
@@ -367,7 +392,12 @@ export function MultiplayerPage() {
               placeholder="Search servers..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-9 pl-10 pr-3 rounded-lg bg-bg-base text-[12px] text-text-primary border border-border-subtle placeholder:text-text-muted focus:outline-none focus:border-accent-500/50 transition-colors duration-150"
+              className="w-full h-9 pl-10 pr-3 rounded-lg text-[12px] text-text-primary placeholder:text-text-muted focus:outline-none transition-colors duration-150"
+              style={{
+                background: "linear-gradient(180deg, #0a0a0b 0%, #111213 100%)",
+                boxShadow: "inset 0 2px 4px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+                border: "1px solid rgba(255,255,255,0.06)",
+              }}
             />
             {searchQuery && (
               <button
@@ -389,23 +419,49 @@ export function MultiplayerPage() {
               className="overflow-hidden"
             >
               <div className="flex items-center gap-4 mt-3 pt-3 border-t border-border-subtle">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showOfficial}
-                    onChange={(e) => setShowOfficial(e.target.checked)}
-                    className="w-4 h-4 rounded border-border-subtle bg-bg-base accent-accent-500"
-                  />
-                  <span className="text-[11px] text-text-secondary">Show Official</span>
+                <label className="flex items-center gap-2 cursor-pointer group">
+                  <div
+                    className="w-4 h-4 rounded-sm flex items-center justify-center transition-all"
+                    style={{
+                      background: showOfficial
+                        ? "linear-gradient(180deg, #f97316 0%, #c2410c 100%)"
+                        : "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                      boxShadow: showOfficial
+                        ? "0 0 6px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)"
+                        : "inset 0 1px 2px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+                      border: showOfficial ? "1px solid #ea580c" : "1px solid #333",
+                    }}
+                    onClick={() => setShowOfficial(!showOfficial)}
+                  >
+                    {showOfficial && (
+                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-text-secondary group-hover:text-text-primary transition-colors">Show Official</span>
                 </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showEmpty}
-                    onChange={(e) => setShowEmpty(e.target.checked)}
-                    className="w-4 h-4 rounded border-border-subtle bg-bg-base accent-accent-500"
-                  />
-                  <span className="text-[11px] text-text-secondary">Show Empty</span>
+                <label className="flex items-center gap-2 cursor-pointer group">
+                  <div
+                    className="w-4 h-4 rounded-sm flex items-center justify-center transition-all"
+                    style={{
+                      background: showEmpty
+                        ? "linear-gradient(180deg, #f97316 0%, #c2410c 100%)"
+                        : "linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)",
+                      boxShadow: showEmpty
+                        ? "0 0 6px rgba(249,115,22,0.3), inset 0 1px 0 rgba(255,255,255,0.2)"
+                        : "inset 0 1px 2px rgba(0,0,0,0.4), 0 1px 0 rgba(255,255,255,0.03)",
+                      border: showEmpty ? "1px solid #ea580c" : "1px solid #333",
+                    }}
+                    onClick={() => setShowEmpty(!showEmpty)}
+                  >
+                    {showEmpty && (
+                      <svg className="w-3 h-3 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}>
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                      </svg>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-text-secondary group-hover:text-text-primary transition-colors">Show Empty</span>
                 </label>
               </div>
             </motion.div>

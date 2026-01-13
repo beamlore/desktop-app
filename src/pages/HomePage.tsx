@@ -95,25 +95,15 @@ export function HomePage() {
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mb-6 metal-panel rounded-lg px-4 py-3 flex items-center gap-4"
+                className="mb-6 flex items-center gap-3"
               >
-                <div className={`flex items-center gap-2 ${!multiplayerMode ? "text-text-primary" : "text-text-muted"}`}>
-                  <User className="w-4 h-4" strokeWidth={1.5} />
-                  <span className="text-[11px] font-semibold uppercase tracking-wider">
-                    Solo
-                  </span>
-                </div>
+                <User className={`w-4 h-4 ${!multiplayerMode ? "text-accent-400" : "text-text-muted"}`} strokeWidth={1.5} />
                 <CarToggle
                   checked={multiplayerMode}
                   onChange={setMultiplayerMode}
                   size="md"
                 />
-                <div className={`flex items-center gap-2 ${multiplayerMode ? "text-accent-400" : "text-text-muted"}`}>
-                  <Globe className="w-4 h-4" strokeWidth={1.5} />
-                  <span className="text-[11px] font-semibold uppercase tracking-wider">
-                    Online
-                  </span>
-                </div>
+                <Globe className={`w-4 h-4 ${multiplayerMode ? "text-accent-400" : "text-text-muted"}`} strokeWidth={1.5} />
               </motion.div>
             )}
 
