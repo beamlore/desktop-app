@@ -10,12 +10,26 @@ export interface VehicleInfo {
   partConfig: string | null;
 }
 
+export interface MultiplayerInfo {
+  isOnline: boolean;
+  isConnecting: boolean;
+  beammpLoaded: boolean;
+  launcherConnected: boolean;
+  serverName: string | null;
+  serverIp: string | null;
+  serverPort: number | null;
+  players: number | null;
+  maxPlayers: number | null;
+  ping: number | null;
+}
+
 export interface GameStatus {
   connected: boolean;
   timestamp: number;
   gameState: "menu" | "playing" | "loading" | "paused" | null;
   level: LevelInfo | null;
   vehicle: VehicleInfo | null;
+  multiplayer?: MultiplayerInfo | null;
 }
 
 export interface ToastCommand {

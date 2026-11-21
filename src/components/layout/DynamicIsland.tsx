@@ -1,8 +1,9 @@
-import { useState, useEffect, createContext, useContext, useCallback, useMemo, type ReactNode } from "react";
+import { useState, useEffect, useRef, createContext, useContext, useCallback, useMemo, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { motion, AnimatePresence } from "framer-motion";
-import { Minus, Square, X, Copy, CheckCircle, AlertCircle, Zap, Upload } from "lucide-react";
+import { Minus, Square, X, Copy, CheckCircle, AlertCircle, Zap, Upload, Globe, Users, MapPin, Car, ChevronUp, User } from "lucide-react";
 import { cn } from "@/lib/cn";
+import type { MultiplayerInfo } from "@/types";
 
 type IslandState = "idle" | "notification" | "launching" | "importing" | "dragging" | "expanded";
 type NotificationType = "success" | "error" | "info";
@@ -149,12 +150,37 @@ interface DynamicIslandProps {
   activeProfileName?: string;
   mapName?: string | null;
   vehicleName?: string | null;
+  multiplayer?: MultiplayerInfo | null;
 }
 
-export function DynamicIsland({ detected, isGameRunning, mapName, vehicleName }: DynamicIslandProps) {
+export function DynamicIsland({
+  detected,
+  isGameRunning,
+  mapName,
+  vehicleName,
+  multiplayer,
+}: DynamicIslandProps) {
   const [isMaximized, setIsMaximized] = useState(false);
+  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const islandRef = useRef<HTMLDivElement>(null);
   const appWindow = getCurrentWindow();
   const island = useIsland();
+
+  const isExpanded = island.state !== "idle";
+  const isDragging = island.state === "dragging";
+
+  const isOnline = Boolean(isGameRunning && multiplayer?.isOnline);
+  const isConnectingMP = Boolean(isGameRunning && !isOnline && multiplayer?.isConnecting);
+  const serverName = multiplayer?.serverName ?? null;
+  const players = multiplayer?.players ?? null;
+  const maxPlayers = multiplayer?.maxPlayers ?? null;
+  const ping = multiplayer?.ping ?? null;
+  const playerCountLabel = players != null
+    ? (maxPlayers != null ? `${players}/${maxPlayers}` : `${players}`)
+    : null;
+
+  const canExpand = Boolean(isGameRunning && island.state === "idle");
+  const showExpandedDetail = canExpand && isDetailOpen;
 
   useEffect(() => {
     const checkMaximized = async () => {
@@ -169,36 +195,103 @@ export function DynamicIsland({ detected, isGameRunning, mapName, vehicleName }:
     return () => { unlisten.then((fn) => fn()); };
   }, [appWindow]);
 
+  useEffect(() => {
+    if (!canExpand) {
+      setIsDetailOpen(false);
+    }
+  }, [canExpand]);
+
+  useEffect(() => {
+    if (!isDetailOpen) return;
+
+    const handleOutsideClick = (event: MouseEvent) => {
+      if (islandRef.current && !islandRef.current.contains(event.target as Node)) {
+        setIsDetailOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsDetailOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isDetailOpen]);
+
   const handleMouseDown = async (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if ((e.target as HTMLElement).closest("button, [data-no-drag]")) return;
     await appWindow.startDragging();
   };
 
   const handleDoubleClick = async (e: React.MouseEvent) => {
-    if ((e.target as HTMLElement).closest("button")) return;
+    if ((e.target as HTMLElement).closest("button, [data-no-drag]")) return;
     await appWindow.toggleMaximize();
   };
 
-  const isExpanded = island.state !== "idle";
-  const isDragging = island.state === "dragging";
-
-  const hasGameInfo = isGameRunning && (mapName || vehicleName);
-
   const getIslandDimensions = () => {
+    if (showExpandedDetail) {
+      return { width: 396, height: 136, borderRadius: 22 };
+    }
+
     switch (island.state) {
       case "dragging":
-        return { width: 280, height: 80 };
+        return { width: 280, height: 80, borderRadius: 24 };
       case "notification":
-        return { width: 320, height: 40 };
+        return { width: 320, height: 40, borderRadius: 50 };
       case "launching":
       case "importing":
-        return { width: 200, height: 40 };
-      default:
-        return { width: hasGameInfo ? 220 : 120, height: 32 };
+        return { width: 200, height: 40, borderRadius: 50 };
+      default: {
+        if (!isGameRunning) {
+          return { width: 120, height: 32, borderRadius: 50 };
+        }
+        if (isOnline) {
+          const itemCount = [mapName, serverName, playerCountLabel].filter(Boolean).length;
+          return {
+            width: mapName && serverName && playerCountLabel ? 390 : itemCount >= 2 ? 300 : 200,
+            height: 32,
+            borderRadius: 50,
+          };
+        }
+        if (isConnectingMP) {
+          return { width: serverName ? 280 : 180, height: 32, borderRadius: 50 };
+        }
+        return {
+          width: mapName && vehicleName ? 396 : mapName ? 275 : vehicleName ? 255 : 205,
+          height: 32,
+          borderRadius: 50,
+        };
+      }
     }
   };
 
   const dimensions = getIslandDimensions();
+
+  const statusDotClass = isOnline
+    ? "bg-emerald-500"
+    : isConnectingMP
+    ? "bg-sky-400"
+    : isGameRunning
+    ? "bg-green-500"
+    : detected
+    ? "bg-accent-500"
+    : "bg-zinc-600";
+
+  const statusDotShadow = isOnline
+    ? "0 0 8px rgba(16, 185, 129, 0.9)"
+    : isConnectingMP
+    ? "0 0 8px rgba(56, 189, 248, 0.85)"
+    : isGameRunning
+    ? "0 0 6px rgba(34, 197, 94, 0.8)"
+    : detected
+    ? "0 0 6px rgba(249, 115, 22, 0.6)"
+    : "none";
 
   return (
     <header
@@ -210,15 +303,33 @@ export function DynamicIsland({ detected, isGameRunning, mapName, vehicleName }:
 
       <div className="absolute -translate-x-1/2 top-1.5" style={{ left: 'calc(50% + 32px)' }}>
         <motion.div
-          className="relative flex items-center justify-center"
+          ref={islandRef}
+          data-no-drag={canExpand ? "true" : undefined}
+          title={
+            canExpand
+              ? isDetailOpen
+                ? "Click to collapse"
+                : "Click for live session details"
+              : undefined
+          }
+          onClick={() => {
+            if (canExpand) setIsDetailOpen((prev) => !prev);
+          }}
+          className={cn(
+            "relative flex items-center justify-center overflow-hidden border",
+            canExpand && "cursor-pointer"
+          )}
           style={{
             background: "#000",
-            borderRadius: 50,
-            boxShadow: "0 2px 10px rgba(0,0,0,0.4)",
+            borderColor: showExpandedDetail ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)",
+            boxShadow: showExpandedDetail
+              ? "0 12px 32px rgba(0,0,0,0.65)"
+              : "0 2px 10px rgba(0,0,0,0.4)",
           }}
           animate={{
             width: dimensions.width,
             height: dimensions.height,
+            borderRadius: dimensions.borderRadius,
           }}
           transition={{
             type: "spring",
@@ -228,60 +339,195 @@ export function DynamicIsland({ detected, isGameRunning, mapName, vehicleName }:
           }}
         >
           <motion.div
-            className="absolute left-2 flex items-center justify-center"
+            className="absolute left-2.5 flex items-center justify-center pointer-events-none"
             animate={{
-              opacity: isDragging ? 0 : 1,
+              opacity: isDragging || showExpandedDetail ? 0 : 1,
               scale: isExpanded ? 0.9 : 1,
             }}
             transition={{ duration: 0.2 }}
           >
             <div
-              className={cn(
-                "w-2 h-2 rounded-full",
-                isGameRunning
-                  ? "bg-green-500"
-                  : detected
-                  ? "bg-accent-500"
-                  : "bg-zinc-600"
-              )}
-              style={{
-                boxShadow: isGameRunning
-                  ? "0 0 6px rgba(34, 197, 94, 0.8)"
-                  : detected
-                  ? "0 0 6px rgba(249, 115, 22, 0.6)"
-                  : "none",
-              }}
+              className={cn("w-2 h-2 rounded-full", statusDotClass)}
+              style={{ boxShadow: statusDotShadow }}
             />
           </motion.div>
 
           <AnimatePresence mode="wait">
-            {island.state === "idle" && (
+            {showExpandedDetail && (
+              <motion.div
+                key="expanded-detail"
+                initial={{ opacity: 0, scale: 0.96 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.96 }}
+                transition={{ duration: 0.16 }}
+                className="w-full h-full p-3.5 flex flex-col justify-between gap-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span
+                      className={cn("w-2 h-2 rounded-full shrink-0", statusDotClass)}
+                      style={{ boxShadow: statusDotShadow }}
+                    />
+                    <span className="text-[11px] font-semibold text-zinc-100 truncate">
+                      {isOnline
+                        ? "BeamMP Multiplayer"
+                        : isConnectingMP
+                        ? "Joining BeamMP..."
+                        : "BeamNG.drive"}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    {ping != null && (isOnline || isConnectingMP) && (
+                      <span className="text-[10px] mono text-zinc-400">{ping} ms</span>
+                    )}
+                    <ChevronUp className="w-3.5 h-3.5 text-zinc-500" />
+                  </div>
+                </div>
+
+                {isOnline || isConnectingMP ? (
+                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span
+                        className="text-[11px] font-medium text-zinc-100 truncate"
+                        title={serverName ?? undefined}
+                      >
+                        {serverName || "BeamMP Server"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Users className="w-3.5 h-3.5 text-emerald-400" />
+                      <span className="text-[11px] font-semibold mono text-emerald-400">
+                        {playerCountLabel ?? "—"}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <User className="w-3.5 h-3.5 text-accent-400 shrink-0" />
+                      <span className="text-[11px] font-medium text-zinc-100">
+                        Singleplayer
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
+                    <MapPin className="w-3.5 h-3.5 text-accent-400 shrink-0" />
+                    <span
+                      className="text-[11px] text-zinc-200 truncate"
+                      title={mapName ?? undefined}
+                    >
+                      {mapName || "Main Menu"}
+                    </span>
+                  </div>
+                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
+                    <Car className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                    <span
+                      className="text-[11px] text-zinc-300 truncate"
+                      title={vehicleName ?? undefined}
+                    >
+                      {vehicleName || "No vehicle"}
+                    </span>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+
+            {island.state === "idle" && !showExpandedDetail && (
               <motion.div
                 key="idle"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
-                className="flex items-center justify-center gap-2 px-2"
+                className={cn(
+                  "flex items-center justify-center gap-1.5 min-w-0 w-full",
+                  isGameRunning ? "pl-6 pr-3" : "px-2"
+                )}
               >
-                {hasGameInfo ? (
+                {!isGameRunning ? (
+                  <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+                    {detected ? "Ready" : "Offline"}
+                  </span>
+                ) : isOnline ? (
                   <>
-                    <span className="text-[10px] font-medium text-zinc-200 truncate max-w-24">
-                      {mapName || "In Game"}
-                    </span>
-                    {vehicleName && (
+                    {mapName && (
                       <>
-                        <span className="text-zinc-600 text-[10px]">|</span>
-                        <span className="text-[10px] text-zinc-400 truncate max-w-20">
-                          {vehicleName}
+                        <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
+                        <span className="text-[10px] font-medium text-zinc-200 truncate max-w-[105px]">
+                          {mapName}
                         </span>
                       </>
                     )}
+                    {serverName && (
+                      <>
+                        {mapName && <span className="text-zinc-600 text-[10px] shrink-0">|</span>}
+                        <Globe className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="text-[10px] text-zinc-300 truncate max-w-[140px]">
+                          {serverName}
+                        </span>
+                      </>
+                    )}
+                    {playerCountLabel && (
+                      <>
+                        {(mapName || serverName) && <span className="text-zinc-600 text-[10px] shrink-0">|</span>}
+                        <Users className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="text-[10px] font-semibold mono text-zinc-200 shrink-0">
+                          {playerCountLabel}
+                        </span>
+                      </>
+                    )}
+                    {!mapName && !serverName && !playerCountLabel && (
+                      <>
+                        <Globe className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="text-[10px] font-medium text-zinc-200">Multiplayer</span>
+                      </>
+                    )}
+                  </>
+                ) : isConnectingMP ? (
+                  <>
+                    <Globe className="w-3 h-3 text-sky-400 shrink-0" />
+                    <span className="text-[10px] font-medium text-sky-400 shrink-0">Joining</span>
+                    {serverName && (
+                      <span className="truncate max-w-[170px] text-[10px] text-zinc-200">
+                        {serverName}
+                      </span>
+                    )}
                   </>
                 ) : (
-                  <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
-                    {isGameRunning ? "Live" : detected ? "Ready" : "Offline"}
-                  </span>
+                  <>
+                    {mapName && (
+                      <>
+                        <MapPin className="w-3 h-3 text-zinc-400 shrink-0" />
+                        <span className="text-[10px] font-medium text-zinc-200 truncate max-w-[115px]">
+                          {mapName}
+                        </span>
+                        <span className="text-zinc-600 text-[10px] shrink-0">|</span>
+                      </>
+                    )}
+                    <User className="w-3 h-3 text-zinc-400 shrink-0" />
+                    <span className="text-[10px] font-medium text-zinc-300 shrink-0">
+                      Singleplayer
+                    </span>
+                    {vehicleName ? (
+                      <>
+                        <span className="text-zinc-600 text-[10px] shrink-0">|</span>
+                        <Car className="w-3 h-3 text-zinc-400 shrink-0" />
+                        <span className="text-[10px] text-zinc-400 truncate max-w-[95px]">
+                          {vehicleName}
+                        </span>
+                      </>
+                    ) : !mapName ? (
+                      <>
+                        <span className="text-zinc-600 text-[10px] shrink-0">|</span>
+                        <span className="text-[10px] text-zinc-400 shrink-0">Main Menu</span>
+                      </>
+                    ) : null}
+                  </>
                 )}
               </motion.div>
             )}

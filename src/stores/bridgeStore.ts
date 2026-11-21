@@ -59,7 +59,7 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
         isConnected: status?.connected ?? false,
         error: null,
       });
-    } catch (error) {
+    } catch {
       set({ gameStatus: null, isConnected: false });
     }
   },
@@ -124,7 +124,8 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
 
   ensureCompanionMod: async () => {
     await get().checkCompanionMod();
-    if (!get().companionModInstalled) {
+    const bundledVersion = await invoke<string>("get_bundled_companion_mod_version").catch(() => "1.0.12");
+    if (!get().companionModInstalled || get().companionModVersion !== bundledVersion) {
       try {
         await get().installCompanionMod();
       } catch {}

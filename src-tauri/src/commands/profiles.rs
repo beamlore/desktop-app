@@ -325,6 +325,8 @@ pub async fn sync_profile_to_beamng_internal(profile_id: String, version: String
         disable_beammp_mod(&version)?;
     }
 
+    crate::commands::bridge::ensure_companion_mod_installed_in_path(&mods_path).ok();
+
     if beamlore_mods_path.exists() {
         for entry in fs::read_dir(&beamlore_mods_path).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
