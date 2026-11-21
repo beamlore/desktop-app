@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef, createContext, useContext, useCallback, useMemo, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { motion, AnimatePresence } from "framer-motion";
-import { Minus, Square, X, Copy, CheckCircle, AlertCircle, Zap, Upload, Globe, Users, MapPin, Car, ChevronUp, User } from "lucide-react";
+import { Minus, Square, X, Copy, CheckCircle, AlertCircle, Zap, Upload, Globe, Users, MapPin, Car, ChevronUp, User, Info } from "lucide-react";
 import { cn } from "@/lib/cn";
-import type { MultiplayerInfo } from "@/types";
+import type { MultiplayerInfo, GameDetectionSource } from "@/types";
 
 type IslandState = "idle" | "notification" | "launching" | "importing" | "dragging" | "expanded";
 type NotificationType = "success" | "error" | "info";
@@ -147,6 +147,8 @@ export function DynamicIslandProvider({ children }: DynamicIslandProviderProps) 
 interface DynamicIslandProps {
   detected?: boolean;
   isGameRunning?: boolean;
+  detectionSource?: GameDetectionSource;
+  showNoModWarning?: boolean;
   activeProfileName?: string;
   mapName?: string | null;
   vehicleName?: string | null;
@@ -156,6 +158,8 @@ interface DynamicIslandProps {
 export function DynamicIsland({
   detected,
   isGameRunning,
+  detectionSource = "none",
+  showNoModWarning = false,
   mapName,
   vehicleName,
   multiplayer,
@@ -169,8 +173,9 @@ export function DynamicIsland({
   const isExpanded = island.state !== "idle";
   const isDragging = island.state === "dragging";
 
-  const isOnline = Boolean(isGameRunning && multiplayer?.isOnline);
-  const isConnectingMP = Boolean(isGameRunning && !isOnline && multiplayer?.isConnecting);
+  const isProcessFallback = Boolean(isGameRunning && detectionSource === "process");
+  const isOnline = Boolean(isGameRunning && !isProcessFallback && multiplayer?.isOnline);
+  const isConnectingMP = Boolean(isGameRunning && !isProcessFallback && !isOnline && multiplayer?.isConnecting);
   const serverName = multiplayer?.serverName ?? null;
   const players = multiplayer?.players ?? null;
   const maxPlayers = multiplayer?.maxPlayers ?? null;
@@ -236,6 +241,9 @@ export function DynamicIsland({
 
   const getIslandDimensions = () => {
     if (showExpandedDetail) {
+      if (isProcessFallback) {
+        return { width: 380, height: 112, borderRadius: 22 };
+      }
       return { width: 396, height: 136, borderRadius: 22 };
     }
 
@@ -250,6 +258,9 @@ export function DynamicIsland({
       default: {
         if (!isGameRunning) {
           return { width: 120, height: 32, borderRadius: 50 };
+        }
+        if (isProcessFallback) {
+          return { width: showNoModWarning ? 215 : 150, height: 32, borderRadius: 50 };
         }
         if (isOnline) {
           const itemCount = [mapName, serverName, playerCountLabel].filter(Boolean).length;
@@ -307,7 +318,11 @@ export function DynamicIsland({
           data-no-drag={canExpand ? "true" : undefined}
           title={
             canExpand
-              ? isDetailOpen
+              ? isProcessFallback
+                ? showNoModWarning
+                  ? "Detected via BeamNG process (Companion Mod not connected). Click for info."
+                  : "BeamNG is running. Waiting for companion mod..."
+                : isDetailOpen
                 ? "Click to collapse"
                 : "Click for live session details"
               : undefined
@@ -362,78 +377,125 @@ export function DynamicIsland({
                 transition={{ duration: 0.16 }}
                 className="w-full h-full p-3.5 flex flex-col justify-between gap-2"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className={cn("w-2 h-2 rounded-full shrink-0", statusDotClass)}
-                      style={{ boxShadow: statusDotShadow }}
-                    />
-                    <span className="text-[11px] font-semibold text-zinc-100 truncate">
-                      {isOnline
-                        ? "BeamMP Multiplayer"
-                        : isConnectingMP
-                        ? "Joining BeamMP..."
-                        : "BeamNG.drive"}
-                    </span>
-                  </div>
+                {isProcessFallback ? (
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={cn("w-2 h-2 rounded-full shrink-0", statusDotClass)}
+                          style={{ boxShadow: statusDotShadow }}
+                        />
+                        <span className="text-[11px] font-semibold text-zinc-100 truncate">
+                          BeamNG Running
+                        </span>
+                      </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    {ping != null && (isOnline || isConnectingMP) && (
-                      <span className="text-[10px] mono text-zinc-400">{ping} ms</span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {showNoModWarning ? (
+                          <span className="text-[9px] font-semibold uppercase tracking-wider text-amber-400 bg-amber-500/15 px-1.5 py-0.5 rounded-full">
+                            Process Fallback
+                          </span>
+                        ) : (
+                          <span className="text-[9px] font-semibold uppercase tracking-wider text-zinc-400 bg-zinc-800 px-1.5 py-0.5 rounded-full">
+                            Syncing...
+                          </span>
+                        )}
+                        <ChevronUp className="w-3.5 h-3.5 text-zinc-500" />
+                      </div>
+                    </div>
+
+                    {showNoModWarning ? (
+                      <div className="bg-amber-500/10 border border-amber-500/20 rounded-xl px-2.5 py-2 flex items-start gap-2">
+                        <Info className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
+                        <p className="text-[10px] leading-relaxed text-zinc-300">
+                          Detected via BeamNG process. Companion mod is not connected, so live map, vehicle &amp; BeamMP details are unavailable.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-2 flex items-start gap-2">
+                        <Info className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+                        <p className="text-[10px] leading-relaxed text-zinc-300">
+                          BeamNG is running. Waiting for live data from the companion mod (e.g. during startup or level loading).
+                        </p>
+                      </div>
                     )}
-                    <ChevronUp className="w-3.5 h-3.5 text-zinc-500" />
-                  </div>
-                </div>
-
-                {isOnline || isConnectingMP ? (
-                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span
-                        className="text-[11px] font-medium text-zinc-100 truncate"
-                        title={serverName ?? undefined}
-                      >
-                        {serverName || "BeamMP Server"}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <Users className="w-3.5 h-3.5 text-emerald-400" />
-                      <span className="text-[11px] font-semibold mono text-emerald-400">
-                        {playerCountLabel ?? "—"}
-                      </span>
-                    </div>
-                  </div>
+                  </>
                 ) : (
-                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      <User className="w-3.5 h-3.5 text-accent-400 shrink-0" />
-                      <span className="text-[11px] font-medium text-zinc-100">
-                        Singleplayer
-                      </span>
-                    </div>
-                  </div>
-                )}
+                  <>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={cn("w-2 h-2 rounded-full shrink-0", statusDotClass)}
+                          style={{ boxShadow: statusDotShadow }}
+                        />
+                        <span className="text-[11px] font-semibold text-zinc-100 truncate">
+                          {isOnline
+                            ? "BeamMP Multiplayer"
+                            : isConnectingMP
+                            ? "Joining BeamMP..."
+                            : "BeamNG.drive"}
+                        </span>
+                      </div>
 
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
-                    <MapPin className="w-3.5 h-3.5 text-accent-400 shrink-0" />
-                    <span
-                      className="text-[11px] text-zinc-200 truncate"
-                      title={mapName ?? undefined}
-                    >
-                      {mapName || "Main Menu"}
-                    </span>
-                  </div>
-                  <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
-                    <Car className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
-                    <span
-                      className="text-[11px] text-zinc-300 truncate"
-                      title={vehicleName ?? undefined}
-                    >
-                      {vehicleName || "No vehicle"}
-                    </span>
-                  </div>
-                </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {ping != null && (isOnline || isConnectingMP) && (
+                          <span className="text-[10px] mono text-zinc-400">{ping} ms</span>
+                        )}
+                        <ChevronUp className="w-3.5 h-3.5 text-zinc-500" />
+                      </div>
+                    </div>
+
+                    {isOnline || isConnectingMP ? (
+                      <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Globe className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span
+                            className="text-[11px] font-medium text-zinc-100 truncate"
+                            title={serverName ?? undefined}
+                          >
+                            {serverName || "BeamMP Server"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <Users className="w-3.5 h-3.5 text-emerald-400" />
+                          <span className="text-[11px] font-semibold mono text-emerald-400">
+                            {playerCountLabel ?? "—"}
+                          </span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <User className="w-3.5 h-3.5 text-accent-400 shrink-0" />
+                          <span className="text-[11px] font-medium text-zinc-100">
+                            Singleplayer
+                          </span>
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
+                        <MapPin className="w-3.5 h-3.5 text-accent-400 shrink-0" />
+                        <span
+                          className="text-[11px] text-zinc-200 truncate"
+                          title={mapName ?? undefined}
+                        >
+                          {mapName || "Main Menu"}
+                        </span>
+                      </div>
+                      <div className="bg-zinc-900/90 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex items-center gap-1.5 min-w-0">
+                        <Car className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                        <span
+                          className="text-[11px] text-zinc-300 truncate"
+                          title={vehicleName ?? undefined}
+                        >
+                          {vehicleName || "No vehicle"}
+                        </span>
+                      </div>
+                    </div>
+                  </>
+                )}
               </motion.div>
             )}
 
@@ -453,6 +515,19 @@ export function DynamicIsland({
                   <span className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
                     {detected ? "Ready" : "Offline"}
                   </span>
+                ) : isProcessFallback ? (
+                  <>
+                    <span className="text-[10px] font-medium text-zinc-200 shrink-0">
+                      BeamNG Running
+                    </span>
+                    {showNoModWarning && (
+                      <>
+                        <span className="text-zinc-600 text-[10px] shrink-0">|</span>
+                        <Info className="w-3 h-3 text-amber-400 shrink-0" />
+                        <span className="text-[10px] text-amber-400/90 shrink-0">No Mod</span>
+                      </>
+                    )}
+                  </>
                 ) : isOnline ? (
                   <>
                     {mapName && (

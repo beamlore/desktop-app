@@ -11,7 +11,7 @@ interface AppShellProps {
 export function AppShell({ children }: AppShellProps) {
   const { profiles, activeProfileId } = useProfileStore();
   const { detected } = useBeamNG();
-  const { gameStatus, isConnected, startPolling, stopPolling, sendToast, ensureCompanionMod } = useBridgeStore();
+  const { gameStatus, isGameRunning, detectionSource, showNoModWarning, startPolling, stopPolling, sendToast, ensureCompanionMod } = useBridgeStore();
   const lastLevelLoaded = useRef(false);
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
@@ -50,7 +50,9 @@ export function AppShell({ children }: AppShellProps) {
 
       <DynamicIsland
         detected={detected}
-        isGameRunning={isConnected}
+        isGameRunning={isGameRunning}
+        detectionSource={detectionSource}
+        showNoModWarning={showNoModWarning}
         activeProfileName={activeProfile?.name}
         mapName={mapName}
         vehicleName={vehicleName}

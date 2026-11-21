@@ -22,6 +22,7 @@ export function SettingsPage() {
   const {
     companionModInstalled,
     companionModVersion,
+    showNoModWarning,
     checkCompanionMod,
     installCompanionMod,
     isInstalling: isInstallingCompanion,
@@ -198,6 +199,11 @@ export function SettingsPage() {
                       : "Enables in-game telemetry, map detection and HUD toast notifications"
                     }
                   </p>
+                  {showNoModWarning && (
+                    <p className="text-[10px] text-amber-400/90 mt-1">
+                      BeamNG is running via process fallback — companion mod bridge is not connected.
+                    </p>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">

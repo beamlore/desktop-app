@@ -17,7 +17,7 @@ export function HomePage() {
   const { setPage } = useUIStore();
   const { detected, activeVersion } = useBeamNG();
   const { info: beammpInfo, detectBeamMP, launchMultiplayer, isLaunching: isLaunchingMP, multiplayerMode, setMultiplayerMode } = useBeamMPStore();
-  const { isConnected: isGameRunning } = useBridgeStore();
+  const { isGameRunning } = useBridgeStore();
 
   const activeProfile = profiles.find((p) => p.id === activeProfileId);
   const beammpDetected = beammpInfo?.detected ?? false;

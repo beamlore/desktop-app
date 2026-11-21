@@ -23,6 +23,8 @@ export interface MultiplayerInfo {
   ping: number | null;
 }
 
+export type GameDetectionSource = "none" | "bridge" | "process";
+
 export interface GameStatus {
   connected: boolean;
   timestamp: number;
