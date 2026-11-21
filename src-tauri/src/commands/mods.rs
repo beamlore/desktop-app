@@ -62,7 +62,10 @@ fn detect_mod_type(path: &Path) -> ModType {
             Ok(f) => f,
             Err(_) => continue,
         };
-        let name = file.name().to_lowercase();
+        let Ok(raw_name) = file.name() else {
+            continue;
+        };
+        let name = raw_name.to_lowercase();
 
         if name.contains("/vehicles/") || name.contains("\\vehicles\\") {
             has_vehicles = true;
@@ -230,7 +233,7 @@ pub async fn preview_mod(file_path: String, version: String) -> Result<ModPrevie
 
     for i in 0..archive.len().min(100) {
         let file = archive.by_index(i).map_err(|e| e.to_string())?;
-        let name = file.name().to_string();
+        let name = file.name().map_err(|e| e.to_string())?.to_string();
         contents.push(name.clone());
 
         if name.contains("/vehicles/") {

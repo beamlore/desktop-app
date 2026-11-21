@@ -24,7 +24,14 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": {
+        "default-src": "'self' asset: http://asset.localhost",
+        "connect-src": "'self' ipc: http://ipc.localhost http://localhost:* https:",
+        "img-src": "'self' asset: http://asset.localhost https: http://localhost:* data: blob:",
+        "style-src": "'self' 'unsafe-inline'",
+        "font-src": "'self' data:",
+        "script-src": "'self'"
+      }
     }
   },
   "bundle": {

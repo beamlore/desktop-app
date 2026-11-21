@@ -2,6 +2,5 @@
   "name": "Beamlore Companion",
   "authors": "Beamlore Team",
   "version": "1.0.11",
-  "beamng_version": "0.32.x",
   "tagline": "Bridge between BeamNG and Beamlore desktop app"
 }

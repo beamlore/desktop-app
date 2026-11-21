@@ -249,6 +249,16 @@ pub async fn get_companion_mod_version() -> Result<Option<String>, String> {
     Ok(None)
 }
 
+#[tauri::command]
+pub async fn get_bundled_companion_mod_version() -> Result<String, String> {
+    let info: serde_json::Value =
+        serde_json::from_str(MOD_INFO_JSON).map_err(|e| e.to_string())?;
+    info.get("version")
+        .and_then(|v| v.as_str())
+        .map(|v| v.to_string())
+        .ok_or_else(|| "Companion mod version not found".to_string())
+}
+
 pub fn clear_beammp_connect_commands() -> Result<(), String> {
     let commands_path = get_bridge_path()
         .ok_or("Could not determine bridge path")?

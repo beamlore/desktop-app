@@ -446,7 +446,7 @@ fn find_beamng_from_steam_libraries() -> Option<PathBuf> {
 
 #[tauri::command]
 pub async fn launch_beamng(app: tauri::AppHandle, profile_id: String, version: String) -> Result<(), String> {
-    use crate::commands::bridge::install_companion_mod_internal;
+    use crate::commands::bridge::{clear_beammp_connect_commands, install_companion_mod_internal};
 
     if is_beamng_running().await? {
         return Err("BeamNG is already running".to_string());
@@ -454,6 +454,7 @@ pub async fn launch_beamng(app: tauri::AppHandle, profile_id: String, version: S
 
     sync_profile_to_beamng(profile_id, version.clone()).await?;
     install_companion_mod_internal(&app)?;
+    let _ = clear_beammp_connect_commands();
 
     let exe_path = find_beamng_executable()
         .ok_or("BeamNG.drive not found. Make sure it's installed via Steam.")?;

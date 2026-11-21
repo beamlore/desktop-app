@@ -81,7 +81,10 @@ fn detect_mod_type(path: &Path) -> ModType {
             Ok(f) => f,
             Err(_) => continue,
         };
-        let name = file.name().to_lowercase();
+        let Ok(raw_name) = file.name() else {
+            continue;
+        };
+        let name = raw_name.to_lowercase();
 
         if name.contains("/vehicles/") || name.contains("\\vehicles\\") {
             has_vehicles = true;

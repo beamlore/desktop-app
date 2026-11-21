@@ -70,6 +70,7 @@ pub fn run() {
             clear_bridge_commands,
             is_companion_mod_installed,
             get_companion_mod_version,
+            get_bundled_companion_mod_version,
             install_companion_mod,
             uninstall_companion_mod,
             debug_bridge_paths,

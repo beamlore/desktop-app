@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import { createAuthClient } from "better-auth/client";
 import { deviceAuthorizationClient } from "better-auth/client/plugins";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import { API_URL } from "@/lib/api";
 
 export interface User {
   id: string;
@@ -35,8 +36,6 @@ interface AuthState {
   checkSession: () => Promise<void>;
 }
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:9999";
-
 const authClient = createAuthClient({
   baseURL: API_URL,
   plugins: [deviceAuthorizationClient()],
@@ -61,8 +60,6 @@ export const useAuthStore = create<AuthState>()(
 
       login: async () => {
         try {
-          console.log("[Auth] Starting device authorization flow");
-
           // Request device code
           const { data, error } = await authClient.device.code({
             client_id: "beamlore-desktop",
@@ -73,9 +70,6 @@ export const useAuthStore = create<AuthState>()(
             console.error("[Auth] Failed to get device code:", error);
             return;
           }
-
-          console.log("[Auth] Device code received:", data.user_code);
-          console.log("[Auth] Verification URI:", data.verification_uri);
 
           set({
             deviceAuth: {
@@ -102,18 +96,12 @@ export const useAuthStore = create<AuthState>()(
                 client_id: "beamlore-desktop",
               });
 
-              console.log("[Auth] Token poll result:", JSON.stringify(tokenResult, null, 2));
-
               const responseData = tokenResult.data as { user?: User; session?: { token?: string }; access_token?: string } | null;
               if (responseData && !tokenResult.error) {
-                console.log("[Auth] Authorization successful!");
                 polling = false;
 
                 const user = responseData.user;
                 const sessionToken = responseData.session?.token || responseData.access_token;
-
-                console.log("[Auth] User from response:", user);
-                console.log("[Auth] Session token:", sessionToken ? "present" : "none");
 
                 set({
                   sessionToken: sessionToken || null,
@@ -134,7 +122,6 @@ export const useAuthStore = create<AuthState>()(
 
               if (tokenResult.error) {
                 const errorCode = (tokenResult.error as { error?: string }).error;
-                console.log("[Auth] Token poll error code:", errorCode);
 
                 if (errorCode === "authorization_pending") {
                   setTimeout(poll, pollInterval);
@@ -204,8 +191,6 @@ export const useAuthStore = create<AuthState>()(
         const { sessionToken } = get();
         set({ isLoading: true });
 
-        console.log("[Auth] Checking session with token:", sessionToken ? "present" : "none");
-
         if (!sessionToken) {
           set({ user: null, isAuthenticated: false, isLoading: false });
           return;
@@ -220,14 +205,10 @@ export const useAuthStore = create<AuthState>()(
             },
           });
 
-          console.log("[Auth] Session result:", result);
-
           if (result.data?.user) {
             set({ user: result.data.user as User, isAuthenticated: true });
-            console.log("[Auth] User set:", result.data.user);
           } else {
             set({ user: null, isAuthenticated: false });
-            console.log("[Auth] No user in session data");
           }
         } catch {
           set({ user: null, isAuthenticated: false });
