@@ -67,6 +67,13 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: pnpm tauri build --config src-tauri/tauri.release.conf.json -- --locked
 
+      - name: Build the installer
+        if: steps.version.outputs.new
+        working-directory: installer
+        run: |
+          cargo test --locked
+          cargo build --release --locked
+
       - name: Publish
         if: steps.version.outputs.new
         env:
@@ -75,4 +82,4 @@ jobs:
         run: |
           bundle=src-tauri/target/release/bundle/nsis
           node scripts/latest-json.mjs "$bundle" "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" latest.json
-          gh release create "$TAG" "$bundle"/*-setup.exe latest.json --target "$GITHUB_SHA" --title "Beamlore ${TAG#v}" --generate-notes --latest
+          gh release create "$TAG" installer/target/release/Beamlore-Installer.exe "$bundle"/*-setup.exe latest.json --target "$GITHUB_SHA" --title "Beamlore ${TAG#v}" --generate-notes --latest
