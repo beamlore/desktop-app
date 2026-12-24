@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
+import { checkForUpdate, installUpdate } from "../lib/update";
 import { SOURCE, visit } from "../lib/pick";
 import { attempt, loadLibrary, loadSetup, toast, useStore } from "../lib/store";
 import { Button, Toggle } from "../ui/kit";
@@ -27,6 +28,7 @@ const Group = ({ title, children }: { title: string; children: ReactNode }) => (
 export function Settings() {
   const setup = useStore((s) => s.setup)!;
   const running = useStore((s) => s.game.running);
+  const update = useStore((s) => s.update);
 
   const change = async (action: () => Promise<void>, done?: string) => {
     if (await attempt(async () => (await action(), true), "The setting was not changed")) {
@@ -79,9 +81,14 @@ export function Settings() {
           </Item>
         </Group>
         <Group title="About">
-          <Item title={`Beamlore ${__APP_VERSION__}`} text="Not affiliated with BeamNG or BeamMP">
+          <Item title={`Beamlore ${__APP_VERSION__}`} text={update ? (update.ready ? `Version ${update.version} is ready` : `Downloading version ${update.version}`) : "Not affiliated with BeamNG or BeamMP"}>
             <Button kind="quiet" onClick={() => visit(`${SOURCE}/issues/new`)}>Report a problem</Button>
-            <Button onClick={() => visit(SOURCE)}>Source code</Button>
+            <Button kind="quiet" onClick={() => visit(SOURCE)}>Source code</Button>
+            {update?.ready ? (
+              <Button disabled={running} onClick={installUpdate}>Restart to update</Button>
+            ) : (
+              <Button disabled={running || !!update} onClick={() => checkForUpdate(true)}>Check for updates</Button>
+            )}
           </Item>
         </Group>
       </div>

@@ -388,8 +388,6 @@ local function writeStatus(forceOffline)
 end
 
 local function processCommands()
-    if not FS:fileExists(commandsPath) then return end
-
     local content = readFile(commandsPath)
     if not content or content == "" then return end
 
@@ -427,6 +425,10 @@ function M.onExtensionLoaded()
     log("I", "beamlore.bridge", "Extension loading...")
     sessionStartTime = os.time() * 1000
     ensureBridgeFolder()
+    -- The game only sees files it knew at the start or wrote itself, so the file has to exist early
+    if not FS:fileExists(commandsPath) then
+        writeFile(commandsPath, '{"timestamp":0,"commands":[]}')
+    end
     hookBeamMPUI()
     log("I", "beamlore.bridge", "Bridge initialized, writing to: " .. statusPath)
     writeStatus()

@@ -1,0 +1,78 @@
+# A new version number in package.json on main becomes a release.
+# The app finds it through latest.json and offers the update.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Look for a new version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # Listing, not viewing: a failed request has to stop the job
+          tags=$(gh release list --limit 200 --json tagName --jq '.[].tagName')
+          if grep -qxF "$tag" <<< "$tags"; then
+            echo "$tag is already released"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.version.outputs.new
+        with:
+          node-version: 24
+
+      - name: Install
+        if: steps.version.outputs.new
+        run: |
+          npm install --global pnpm@12.26.0
+          pnpm install --frozen-lockfile
+
+      - name: Test
+        if: steps.version.outputs.new
+        run: |
+          pnpm build
+          cargo test --locked --manifest-path src-tauri/Cargo.toml
+
+      - name: Build and sign
+        if: steps.version.outputs.new
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: pnpm tauri build --config src-tauri/tauri.release.conf.json -- --locked
+
+      - name: Publish
+        if: steps.version.outputs.new
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          bundle=src-tauri/target/release/bundle/nsis
+          node scripts/latest-json.mjs "$bundle" "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG" latest.json
+          gh release create "$TAG" "$bundle"/*-setup.exe latest.json --target "$GITHUB_SHA" --title "Beamlore ${TAG#v}" --generate-notes --latest

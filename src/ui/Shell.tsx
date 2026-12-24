@@ -6,6 +6,8 @@ import clsx from "clsx";
 import logo from "../assets/logo.svg";
 import { dismiss, go, importPaths, loadFound, loadLibrary, poll, useStore, type Page } from "../lib/store";
 import { pickMods } from "../lib/pick";
+import { checkForUpdate, installUpdate } from "../lib/update";
+import { Text } from "./kit";
 import { LaunchBar } from "./LaunchBar";
 
 const pages: { id: Page; name: string }[] = [
@@ -17,10 +19,11 @@ const pages: { id: Page; name: string }[] = [
 ];
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { page, ready } = useStore();
+  const { page, ready, update, game, starting } = useStore();
   const dropping = useDrop(ready);
   useShortcuts(ready);
   usePolling(ready);
+  useUpdates(ready);
 
   return (
     <div className="flex h-svh flex-col">
@@ -41,7 +44,10 @@ export function Shell({ children }: { children: ReactNode }) {
               </button>
             ))}
         </nav>
-        <div className="ml-auto flex self-start">
+        {update?.ready && !game.running && !starting && (
+          <Text tone="strong" className="fade mr-4 ml-auto font-semibold" title={`Beamlore ${update.version} is ready`} onClick={installUpdate}>Restart to update</Text>
+        )}
+        <div className={clsx("flex self-start", !(update?.ready && !game.running && !starting) && "ml-auto")}>
           <WindowButton label="Minimize" onClick={() => getCurrentWindow().minimize()}><Minus size={17} /></WindowButton>
           <WindowButton label="Maximize" onClick={() => getCurrentWindow().toggleMaximize()}><Square size={13} /></WindowButton>
           <WindowButton label="Close" onClick={() => getCurrentWindow().close()} close><X size={18} /></WindowButton>
@@ -122,6 +128,15 @@ function useShortcuts(ready: boolean) {
     };
     addEventListener("keydown", press);
     return () => removeEventListener("keydown", press);
+  }, [ready]);
+}
+
+function useUpdates(ready: boolean) {
+  useEffect(() => {
+    if (!ready) return;
+    void checkForUpdate();
+    const timer = setInterval(checkForUpdate, 4 * 60 * 60 * 1000);
+    return () => clearInterval(timer);
   }, [ready]);
 }
 
