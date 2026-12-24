@@ -1,0 +1,6 @@
+{
+  "bindings":[
+    {"control":"f6", "action":"beamloreMenu"},
+    {"control":"backspace", "action":"beamloreRewind"}
+  ]
+}

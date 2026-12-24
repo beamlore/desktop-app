@@ -26,13 +26,18 @@ export function LaunchBar() {
   if (s.starting) line = "Starting BeamNG";
   if (running) {
     const online = status?.multiplayer;
+    const drive = status?.drive?.session;
     const place = status?.level?.isLoaded ? status.level.name : null;
     line = online?.isOnline
       ? [online.serverName, online.players != null && `${online.players} of ${online.maxPlayers ?? "?"} players`, online.ping != null && `${online.ping} ms`].filter(Boolean).join(", ")
       : online?.isConnecting
         ? "Connecting to the server"
         : place
-          ? [status?.vehicle?.name, place].filter(Boolean).join(" on ")
+          ? [
+              [status?.vehicle?.name, place].filter(Boolean).join(" on "),
+              drive && drive.distance >= 1000 && `${Math.round(drive.distance / 1000)} km driven`,
+              !!drive?.crashes && count(drive.crashes, "crash", "crashes"),
+            ].filter(Boolean).join(", ")
           : `Playing with ${count(usable, "mod")}`;
   }
 

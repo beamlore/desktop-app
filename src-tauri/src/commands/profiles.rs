@@ -232,8 +232,11 @@ pub fn sync(id: &str, multiplayer: bool) -> Res<SyncReport> {
     link_mods(&files, &library_dir()?, &game_mods.join("beamlore"))?;
 
     let mut data = load()?;
-    find(&mut data, id)?.last_played = Some(now());
+    let profile = find(&mut data, id)?;
+    profile.last_played = Some(now());
+    let name = profile.name.clone();
     save(&data)?;
+    super::bridge::write_profile(&name, files.len())?;
     Ok(SyncReport { mods: files.len(), missing, first_start: false })
 }
 

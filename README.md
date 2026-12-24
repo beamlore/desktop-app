@@ -4,7 +4,7 @@
 
 ## Start
 
-1. [Download Beamlore](https://github.com/beamlore/desktop-app/releases/latest) and install it
+1. [Download Beamlore](https://github.com/beamlore/desktop-app/releases/latest/download/Beamlore-Installer.exe) and press **Install**
 2. Drop your mod zips into the window
 3. Press **Launch BeamNG**
 
@@ -23,10 +23,24 @@ Updates load by themselves. Press **Restart to update** when it shows up.
 
 <p align="center"><img src="docs/mods.png" alt="The mod list" width="820" /></p>
 
+## In the game
+
+Beamlore also drives along:
+
+- **Rewind**: crashed? One key and you are back before it, repaired and at full speed
+- **Crash**: time slows down, you see speed, g and your record
+- **Menu**: your mod cars, time of day, slow motion
+
+Everything works in freeroam. On servers and in career it stays out of the way.
+
+<p align="center"><img src="docs/crash.jpg" alt="A crash with speed and g shown by Beamlore" width="820" /></p>
+
 ## Keys
 
 | | |
 | --- | --- |
+| `Backspace` | Rewind, in the game |
+| `F6` | Beamlore menu, in the game |
 | `Ctrl 1` to `5` | Switch page |
 | `Ctrl O` | Add mods |
 | `Ctrl F` | Search |
@@ -38,13 +52,16 @@ Needs [Node](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rus
 ```sh
 pnpm install
 pnpm tauri dev     # run
-pnpm tauri build   # installer
+pnpm tauri build   # app and plain setup
+cd installer && cargo build --release   # the installer people see
 ```
+
+The car in the installer comes from the app. After changing it: `node installer/art/render.mjs`
 
 ## Release it
 
 1. Raise `version` in `package.json`
-2. Push to `main`
+2. Merge it into `main`
 
 GitHub builds, signs and publishes it. Every installed Beamlore gets the update.
 

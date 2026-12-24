@@ -52,6 +52,7 @@ export interface GameState {
       maxPlayers: number | null;
       ping: number | null;
     } | null;
+    drive: { session: { distance: number; topSpeed: number; crashes: number; hardest: number } } | null;
   } | null;
 }
 

@@ -9,12 +9,18 @@ pub const ZIP_NAME: &str = "beamlore_companion.zip";
 const STALE_MS: i64 = 6000;
 
 macro_rules! bundled {
-    ($($path:literal => $file:literal),* $(,)?) => { &[$(($path, include_str!(concat!("../../src-mod/", $file)))),*] };
+    ($($path:literal => $file:literal),* $(,)?) => { &[$(($path, include_bytes!(concat!("../../src-mod/", $file)))),*] };
 }
-const FILES: &[(&str, &str)] = bundled! {
+const FILES: &[(&str, &[u8])] = bundled! {
     "info.json" => "info.json",
     "scripts/beamlore_companion/modScript.lua" => "modScript.lua",
     "lua/ge/extensions/beamlore/bridge.lua" => "lua/ge/extensions/beamlore/bridge.lua",
+    "lua/ge/extensions/beamlore/drive.lua" => "lua/ge/extensions/beamlore/drive.lua",
+    "lua/ge/extensions/core/input/actions/beamlore.json" => "lua/ge/extensions/core/input/actions/beamlore.json",
+    "settings/inputmaps/keyboard_beamlore.json" => "settings/inputmaps/keyboard_beamlore.json",
+    "ui/ui-vue/mods/beamlore/index.js" => "ui/ui-vue/mods/beamlore/index.js",
+    "ui/ui-vue/mods/beamlore/saira.ttf" => "../../brand/fonts/Saira.ttf",
+    "ui/ui-vue/mods/beamlore/OFL-Saira.txt" => "../../brand/fonts/OFL-Saira.txt",
 };
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -43,6 +49,21 @@ pub struct MultiplayerInfo {
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
+pub struct Session {
+    distance: f64,
+    top_speed: f64,
+    crashes: f64,
+    hardest: f64,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Drive {
+    session: Session,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct GameStatus {
     pub connected: bool,
     timestamp: i64,
@@ -50,6 +71,7 @@ pub struct GameStatus {
     level: Option<LevelInfo>,
     vehicle: Option<VehicleInfo>,
     multiplayer: Option<MultiplayerInfo>,
+    drive: Option<Drive>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -99,6 +121,11 @@ pub fn queue_connect(server: Server) -> Res<()> {
     queue("beammp_connect", serde_json::to_value(server).map_err(err)?)
 }
 
+/// Lets the mod greet with the name of the profile.
+pub fn write_profile(name: &str, mods: usize) -> Res<()> {
+    write_json(&bridge_dir()?.join("profile.json"), &serde_json::json!({ "name": name, "mods": mods }))
+}
+
 /// Old commands must not run again in a new game session.
 pub fn clear_commands() {
     if let Ok(dir) = game::user_dir() {
@@ -106,13 +133,13 @@ pub fn clear_commands() {
     }
 }
 
-fn version_in(info: &str) -> Option<String> {
-    serde_json::from_str::<serde_json::Value>(info).ok()?.get("version")?.as_str().map(String::from)
+fn version_in(info: &[u8]) -> Option<String> {
+    serde_json::from_slice::<serde_json::Value>(info).ok()?.get("version")?.as_str().map(String::from)
 }
 
 fn zip_version(path: &Path) -> Option<String> {
-    let mut text = String::new();
-    crate::archive::open(path).ok()?.by_name("info.json").ok()?.read_to_string(&mut text).ok()?;
+    let mut text = Vec::new();
+    crate::archive::open(path).ok()?.by_name("info.json").ok()?.read_to_end(&mut text).ok()?;
     version_in(&text)
 }
 
@@ -124,7 +151,7 @@ fn write_zip(path: &Path) -> Res<()> {
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     for (name, text) in FILES {
         zip.start_file(*name, zip::write::SimpleFileOptions::default()).map_err(err)?;
-        zip.write_all(text.as_bytes()).map_err(err)?;
+        zip.write_all(text).map_err(err)?;
     }
     write_atomic(path, &zip.finish().map_err(err)?.into_inner())
 }
