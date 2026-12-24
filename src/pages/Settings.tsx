@@ -65,10 +65,10 @@ export function Settings() {
             <Button onClick={() => pickExe("Choose BeamMP-Launcher.exe", api.setBeammpPath)}>Change</Button>
           </Item>
           <Item
-            title="Connect to the running game"
-            text={running ? "Close BeamNG to change this" : "Adds a small mod that shows your map, vehicle and server here, and lets you join servers from Beamlore"}
+            title="Beamlore in the game"
+            text={running ? "Close BeamNG to change this" : "Rewind after a crash, slow motion on impact and your mod cars on F6. Also shows your map and server here"}
           >
-            <Toggle on={setup.companion} disabled={running || !setup.userFolder} label="Connect to the running game" onChange={(on) => change(() => api.setCompanion(on))} />
+            <Toggle on={setup.companion} disabled={running || !setup.userFolder} label="Beamlore in the game" onChange={(on) => change(() => api.setCompanion(on))} />
           </Item>
         </Group>
         <Group title="Folders">

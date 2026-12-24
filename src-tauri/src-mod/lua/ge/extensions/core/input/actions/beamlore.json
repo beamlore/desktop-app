@@ -1,0 +1,4 @@
+{
+"beamloreMenu"   :{"cat":"gameplay", "order": 98.1, "ctx": "tlua", "onDown":"extensions.beamlore_drive.act('menu')", "title": "Beamlore menu", "desc": "Cars of your profile, time of day and driving options" },
+"beamloreRewind" :{"cat":"gameplay", "order": 98.2, "ctx": "tlua", "onDown":"extensions.beamlore_drive.act('rewind')", "title": "Beamlore rewind", "desc": "Go back a few seconds, repaired and at the speed you had" }
+}

@@ -375,6 +375,7 @@ local function writeStatus(forceOffline)
         level = getCurrentLevel(),
         vehicle = getCurrentVehicle(),
         multiplayer = multiplayer,
+        drive = extensions.beamlore_drive and extensions.beamlore_drive.summary() or nil,
         session = {
             startTime = sessionStartTime or 0,
             isFreeroam = not (multiplayer.isOnline or multiplayer.isConnecting)
