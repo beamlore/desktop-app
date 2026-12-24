@@ -4,7 +4,7 @@
 
 ## Start
 
-1. [Download Beamlore](https://github.com/beamlore/desktop-app/releases/latest) and install it
+1. [Download Beamlore](https://github.com/beamlore/desktop-app/releases/latest/download/Beamlore-Installer.exe) and press **Install**
 2. Drop your mod zips into the window
 3. Press **Launch BeamNG**
 
