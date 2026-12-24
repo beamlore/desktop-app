@@ -1,0 +1,13 @@
+/* Beamlore brand tokens */
+@font-face { font-family: "Saira"; src: url("fonts/Saira.ttf") format("truetype"); font-weight: 100 900; font-stretch: 50% 125%; }
+:root {
+  --night: #05070c;   /* window background */
+  --panel: #0c111b;   /* rail, lists, dialogs */
+  --raised: #151d2b;  /* hover, fields, selected rows */
+  --line: #212c3f;    /* the few separators */
+  --mist: #93a3bb;    /* secondary text */
+  --ice: #eaf3ff;     /* text */
+  --xenon: #4da3ff;   /* the light: main action, active, running */
+  --deep: #1257e6;    /* light falling off: glow, pressed */
+  --ember: #ff6a55;   /* errors and delete only */
+}

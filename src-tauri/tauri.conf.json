@@ -13,24 +13,31 @@
     "windows": [
       {
         "title": "Beamlore",
-        "width": 1000,
-        "height": 700,
+        "width": 1120,
+        "height": 740,
         "minWidth": 800,
         "minHeight": 500,
         "center": true,
         "resizable": true,
         "decorations": false,
-        "transparent": false
+        "transparent": false,
+        "backgroundColor": "#05070c"
       }
     ],
     "security": {
       "csp": {
-        "default-src": "'self' asset: http://asset.localhost",
-        "connect-src": "'self' ipc: http://ipc.localhost http://localhost:* https:",
-        "img-src": "'self' asset: http://asset.localhost https: http://localhost:* data: blob:",
+        "default-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost",
+        "img-src": "'self' asset: http://asset.localhost data:",
         "style-src": "'self' 'unsafe-inline'",
         "font-src": "'self' data:",
         "script-src": "'self'"
+      },
+      "assetProtocol": {
+        "enable": true,
+        "scope": [
+          "$LOCALDATA/beamlore/thumbs/*"
+        ]
       }
     }
   },
@@ -43,13 +50,8 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
-  },
-  "plugins": {
-    "deep-link": {
-      "desktop": {
-        "schemes": ["beamlore"]
-      }
-    }
+    ],
+    "category": "Game",
+    "shortDescription": "Launcher and mod manager for BeamNG.drive"
   }
 }

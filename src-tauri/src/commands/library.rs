@@ -1,377 +1,350 @@
-use crate::models::{LibraryData, LibraryMod, ModSource, ModType};
-use futures_util::StreamExt;
-use serde::Deserialize;
+use super::{game, logs, profiles};
+use crate::archive::{self, SCAN};
+use crate::core::*;
+use crate::models::*;
+use serde::Serialize;
 use std::fs;
-use std::io::Write;
+use std::io::{BufReader, Read};
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
 
-fn get_beamlore_data_dir() -> Option<PathBuf> {
-    dirs::data_local_dir().map(|p| p.join("beamlore"))
+fn index_file() -> Res<PathBuf> {
+    Ok(data_dir()?.join("library.json"))
 }
 
-fn get_library_dir() -> Option<PathBuf> {
-    get_beamlore_data_dir().map(|p| p.join("library"))
+pub fn save(data: &LibraryData) -> Res<()> {
+    write_json(&index_file()?, data)
 }
 
-fn get_library_data_file() -> Option<PathBuf> {
-    get_beamlore_data_dir().map(|p| p.join("library.json"))
+pub fn save_thumb(id: &str, thumb: Option<(String, Vec<u8>)>) -> Option<String> {
+    let (ext, bytes) = thumb?;
+    let name = format!("{id}.{ext}");
+    fs::write(sub_dir("thumbs").ok()?.join(&name), bytes).ok()?;
+    Some(name)
 }
 
-fn now_timestamp() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64
+/// Builds the library entry for an archive that already lies in the library.
+pub fn describe(path: &Path, id: String, added: i64) -> Res<LibraryMod> {
+    let file_name = path.file_name().unwrap_or_default().to_string_lossy().to_string();
+    let facts = archive::read_facts(path)?;
+    Ok(LibraryMod {
+        name: facts.title.unwrap_or_else(|| archive::display_name(&file_name)),
+        size: fs::metadata(path).map_err(err)?.len(),
+        mod_type: facts.mod_type,
+        date_added: added,
+        author: facts.author,
+        version: facts.version,
+        thumb: save_thumb(&id, facts.thumb),
+        scan: SCAN,
+        missing: false,
+        file_name,
+        id,
+    })
 }
 
-fn generate_id() -> String {
-    use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
-
-    let mut hasher = DefaultHasher::new();
-    now_timestamp().hash(&mut hasher);
-    std::process::id().hash(&mut hasher);
-    let random: u64 = rand::random();
-    random.hash(&mut hasher);
-    format!("{:x}", hasher.finish())
-}
-
-fn load_library_data() -> LibraryData {
-    if let Some(path) = get_library_data_file() {
-        if path.exists() {
-            if let Ok(content) = fs::read_to_string(&path) {
-                if let Ok(data) = serde_json::from_str(&content) {
-                    return data;
-                }
-            }
+/// Loads the index and brings it in line with what is really on disk: archives
+/// deleted by hand are flagged, archives dropped into the folder are added.
+pub fn load() -> Res<LibraryData> {
+    let mut data: LibraryData = read_json(&index_file()?)?;
+    let dir = library_dir()?;
+    let mut changed = reconcile(&mut data, &dir);
+    for m in data.mods.iter_mut().filter(|m| !m.missing && m.scan < SCAN) {
+        // Written by an older version: read type, author and picture again, keep the name
+        if let Ok(fresh) = describe(&dir.join(&m.file_name), m.id.clone(), m.date_added) {
+            *m = LibraryMod { name: std::mem::take(&mut m.name), ..fresh };
         }
+        m.scan = SCAN;
+        changed = true;
     }
-    LibraryData::default()
+    if changed {
+        save(&data)?;
+    }
+    Ok(data)
 }
 
-fn save_library_data(data: &LibraryData) -> Result<(), String> {
-    let dir = get_beamlore_data_dir().ok_or("Could not determine data directory")?;
-    if !dir.exists() {
-        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+fn reconcile(data: &mut LibraryData, dir: &Path) -> bool {
+    let mut changed = false;
+    for m in &mut data.mods {
+        let missing = !dir.join(&m.file_name).is_file();
+        changed |= missing != m.missing;
+        m.missing = missing;
     }
-
-    let path = get_library_data_file().ok_or("Could not determine library file path")?;
-    let content = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
-    fs::write(&path, content).map_err(|e| e.to_string())
-}
-
-fn detect_mod_type(path: &Path) -> ModType {
-    let file = match fs::File::open(path) {
-        Ok(f) => f,
-        Err(_) => return ModType::Unknown,
-    };
-
-    let mut archive = match zip::ZipArchive::new(file) {
-        Ok(a) => a,
-        Err(_) => return ModType::Unknown,
-    };
-
-    let mut has_vehicles = false;
-    let mut has_levels = false;
-    let mut has_ui = false;
-
-    for i in 0..archive.len().min(50) {
-        let file = match archive.by_index(i) {
-            Ok(f) => f,
-            Err(_) => continue,
-        };
-        let Ok(raw_name) = file.name() else {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let path = entry.path();
+        let name = entry.file_name().to_string_lossy().to_string();
+        if !has_ext(&path, "zip") || data.mods.iter().any(|m| m.file_name.eq_ignore_ascii_case(&name)) {
             continue;
-        };
-        let name = raw_name.to_lowercase();
-
-        if name.contains("/vehicles/") || name.contains("\\vehicles\\") {
-            has_vehicles = true;
         }
-        if name.contains("/levels/") || name.contains("\\levels\\") {
-            has_levels = true;
-        }
-        if name.contains("/ui/") || name.contains("\\ui\\") {
-            has_ui = true;
+        if let Ok(found) = describe(&path, new_id(), now()) {
+            data.mods.push(found);
+            changed = true;
         }
     }
-
-    if has_vehicles && has_levels {
-        ModType::Mixed
-    } else if has_vehicles {
-        ModType::Vehicle
-    } else if has_levels {
-        ModType::Map
-    } else if has_ui {
-        ModType::Ui
-    } else {
-        ModType::Unknown
-    }
+    changed
 }
 
-fn file_name_to_display_name(file_name: &str) -> String {
-    let name = file_name
-        .trim_end_matches(".zip")
-        .trim_end_matches(".disabled")
-        .trim_end_matches(".zip");
-
-    name.replace('_', " ")
-        .replace('-', " ")
-        .split_whitespace()
-        .map(|word| {
-            let mut chars = word.chars();
-            match chars.next() {
-                None => String::new(),
-                Some(first) => first.to_uppercase().chain(chars).collect(),
-            }
-        })
-        .collect::<Vec<_>>()
-        .join(" ")
+#[tauri::command(async)]
+pub fn get_library() -> Res<LibraryData> {
+    let _guard = lock_store();
+    load()
 }
 
-#[tauri::command]
-pub async fn get_library() -> Result<LibraryData, String> {
-    Ok(load_library_data())
-}
-
-#[tauri::command]
-pub async fn import_to_library(source_path: String) -> Result<LibraryMod, String> {
-    let source = PathBuf::from(&source_path);
-
-    if !source.exists() {
-        return Err("Source file not found".to_string());
-    }
-
-    let library_dir = get_library_dir().ok_or("Could not determine library directory")?;
-    if !library_dir.exists() {
-        fs::create_dir_all(&library_dir).map_err(|e| e.to_string())?;
-    }
-
-    let file_name = source
-        .file_name()
-        .ok_or("Invalid source path")?
-        .to_string_lossy()
-        .to_string();
-
-    let mut dest_file_name = file_name.clone();
-    let mut dest_path = library_dir.join(&dest_file_name);
-    let mut counter = 1;
-    while dest_path.exists() {
-        let base = file_name.trim_end_matches(".zip");
-        dest_file_name = format!("{}_{}.zip", base, counter);
-        dest_path = library_dir.join(&dest_file_name);
-        counter += 1;
-    }
-
-    let metadata = fs::metadata(&source).map_err(|e| e.to_string())?;
-    let mod_type = detect_mod_type(&source);
-
-    fs::copy(&source, &dest_path).map_err(|e| e.to_string())?;
-
-    let now = now_timestamp();
-    let library_mod = LibraryMod {
-        id: generate_id(),
-        name: file_name_to_display_name(&dest_file_name),
-        file_name: dest_file_name,
-        size: metadata.len(),
-        mod_type,
-        date_added: now,
-        date_modified: now,
-        source: ModSource::Local,
-        registry_mod_id: None,
-        registry_slug: None,
-    };
-
-    let mut data = load_library_data();
-    data.mods.push(library_mod.clone());
-    save_library_data(&data)?;
-
-    Ok(library_mod)
-}
-
-#[tauri::command]
-pub async fn delete_from_library(mod_id: String) -> Result<(), String> {
-    let mut data = load_library_data();
-
-    let mod_to_delete = data.mods.iter()
-        .find(|m| m.id == mod_id)
-        .cloned()
-        .ok_or("Mod not found in library")?;
-
-    let library_dir = get_library_dir().ok_or("Could not determine library directory")?;
-    let file_path = library_dir.join(&mod_to_delete.file_name);
-    if file_path.exists() {
-        fs::remove_file(&file_path).map_err(|e| e.to_string())?;
-    }
-
-    data.mods.retain(|m| m.id != mod_id);
-    save_library_data(&data)?;
-
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn get_library_mod_path(mod_id: String) -> Result<String, String> {
-    let data = load_library_data();
-    let library_mod = data.mods.iter()
-        .find(|m| m.id == mod_id)
-        .ok_or("Mod not found in library")?;
-
-    let library_dir = get_library_dir().ok_or("Could not determine library directory")?;
-    let path = library_dir.join(&library_mod.file_name);
-
-    Ok(path.to_string_lossy().to_string())
-}
-
-#[tauri::command]
-pub async fn open_library_folder() -> Result<(), String> {
-    let library_dir = get_library_dir().ok_or("Could not determine library directory")?;
-
-    if !library_dir.exists() {
-        fs::create_dir_all(&library_dir).map_err(|e| e.to_string())?;
-    }
-
-    #[cfg(target_os = "windows")]
-    {
-        std::process::Command::new("explorer")
-            .arg(&library_dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(&library_dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        std::process::Command::new("xdg-open")
-            .arg(&library_dir)
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-
-    Ok(())
-}
-
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RegistryModMeta {
-    pub mod_id: String,
-    pub slug: String,
-    pub name: String,
-    pub mod_type: String,
+pub struct ImportResult {
+    file: String,
+    library_mod: Option<LibraryMod>,
+    /// The same archive was already in the library
+    duplicate: bool,
+    error: Option<String>,
 }
 
-fn string_to_mod_type(s: &str) -> ModType {
-    match s.to_lowercase().as_str() {
-        "vehicle" => ModType::Vehicle,
-        "map" => ModType::Map,
-        "ui" => ModType::Ui,
-        "sound" => ModType::Sound,
-        "mixed" => ModType::Mixed,
-        _ => ModType::Unknown,
+fn same_content(a: &Path, b: &Path) -> bool {
+    let open = |p| fs::File::open(p).map(BufReader::new);
+    let (Ok(mut a), Ok(mut b)) = (open(a), open(b)) else { return false };
+    let (mut x, mut y) = (vec![0; 1 << 16], vec![0; 1 << 16]);
+    loop {
+        let Ok(n) = a.read(&mut x) else { return false };
+        if n == 0 {
+            return matches!(b.read(&mut y), Ok(0));
+        }
+        if b.read_exact(&mut y[..n]).is_err() || x[..n] != y[..n] {
+            return false;
+        }
     }
 }
 
-#[tauri::command]
-pub async fn download_and_import_mod(
-    url: String,
-    file_name: String,
-    registry_meta: Option<RegistryModMeta>,
-) -> Result<LibraryMod, String> {
-    let library_dir = get_library_dir().ok_or("Could not determine library directory")?;
-    if !library_dir.exists() {
-        fs::create_dir_all(&library_dir).map_err(|e| e.to_string())?;
+fn import_one(source: &Path, data: &mut LibraryData, dir: &Path) -> Res<(LibraryMod, bool)> {
+    if !source.is_file() {
+        return Err("The file does not exist".into());
     }
-
-    let temp_dir = get_beamlore_data_dir()
-        .ok_or("Could not determine data directory")?
-        .join("temp");
-    if !temp_dir.exists() {
-        fs::create_dir_all(&temp_dir).map_err(|e| e.to_string())?;
+    if !has_ext(source, "zip") {
+        return Err("Only .zip mods can be added. Unpack other archives first".into());
     }
-
-    let temp_path = temp_dir.join(&file_name);
-
-    let client = reqwest::Client::new();
-    let response = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Failed to download: {}", e))?;
-
-    if !response.status().is_success() {
-        return Err(format!("Download failed: {}", response.status()));
+    let size = fs::metadata(source).map_err(err)?.len();
+    if let Some(same) = data
+        .mods
+        .iter()
+        .find(|m| m.size == size && !m.missing && same_content(source, &dir.join(&m.file_name)))
+    {
+        return Ok((same.clone(), true));
     }
+    archive::open(source)?;
+    let name = safe_file_name(&source.file_name().unwrap_or_default().to_string_lossy());
 
-    let mut file = fs::File::create(&temp_path)
-        .map_err(|e| format!("Failed to create temp file: {}", e))?;
-
-    let mut stream = response.bytes_stream();
-    while let Some(chunk) = stream.next().await {
-        let chunk = chunk.map_err(|e| format!("Error reading download stream: {}", e))?;
-        file.write_all(&chunk)
-            .map_err(|e| format!("Error writing to file: {}", e))?;
+    // A flagged entry whose archive comes back is the same mod again
+    let known = data.mods.iter().position(|m| m.missing && m.file_name.eq_ignore_ascii_case(&name));
+    let dest = free_path(dir, &name);
+    let part = dest.with_extension("part");
+    fs::copy(source, &part).and_then(|_| fs::rename(&part, &dest)).map_err(|e| {
+        let _ = fs::remove_file(&part);
+        format!("Could not copy the mod: {e}")
+    })?;
+    let id = known.map_or_else(new_id, |i| data.mods[i].id.clone());
+    let added = describe(&dest, id, now())?;
+    match known {
+        Some(i) => data.mods[i] = added.clone(),
+        None => data.mods.push(added.clone()),
     }
+    Ok((added, false))
+}
 
-    drop(file);
-
-    let mut dest_file_name = file_name.clone();
-    let mut dest_path = library_dir.join(&dest_file_name);
-    let mut counter = 1;
-    while dest_path.exists() {
-        let base = file_name.trim_end_matches(".zip");
-        dest_file_name = format!("{}_{}.zip", base, counter);
-        dest_path = library_dir.join(&dest_file_name);
-        counter += 1;
+/// Copies archives into the library. With `move_from_game`, originals that lie
+/// in the game's own mods folder are removed afterwards, because the game would
+/// load them in every profile.
+#[tauri::command(async)]
+pub fn import_mods(paths: Vec<String>, move_from_game: bool) -> Res<Vec<ImportResult>> {
+    let _guard = lock_store();
+    let mut data = load()?;
+    let dir = library_dir()?;
+    let game_mods = game::mods_dir().ok();
+    let mut results = Vec::new();
+    for raw in paths {
+        let source = PathBuf::from(&raw);
+        let file = source.file_name().unwrap_or_default().to_string_lossy().to_string();
+        match import_one(&source, &mut data, &dir) {
+            Ok((library_mod, duplicate)) => {
+                save(&data)?;
+                if move_from_game && game_mods.as_ref().is_some_and(|m| source.starts_with(m)) {
+                    let _ = fs::remove_file(&source);
+                }
+                if !duplicate {
+                    logs::info(format!("Added {}", library_mod.name));
+                }
+                results.push(ImportResult { file, library_mod: Some(library_mod), duplicate, error: None });
+            }
+            Err(e) => {
+                logs::error(format!("Could not add {file}"), &e);
+                results.push(ImportResult { file, library_mod: None, duplicate: false, error: Some(e) });
+            }
+        }
     }
+    Ok(results)
+}
 
-    fs::rename(&temp_path, &dest_path)
-        .or_else(|_| fs::copy(&temp_path, &dest_path).and_then(|_| fs::remove_file(&temp_path)))
-        .map_err(|e| format!("Failed to move to library: {}", e))?;
+#[tauri::command(async)]
+pub fn rename_mod(id: String, name: String) -> Res<()> {
+    let _guard = lock_store();
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Enter a name".into());
+    }
+    let mut data = load()?;
+    data.mods.iter_mut().find(|m| m.id == id).ok_or("Mod not found")?.name = name.into();
+    save(&data)
+}
 
-    let metadata = fs::metadata(&dest_path).map_err(|e| e.to_string())?;
+#[tauri::command(async)]
+pub fn delete_mods(ids: Vec<String>) -> Res<()> {
+    let _guard = lock_store();
+    let mut data = load()?;
+    let dir = library_dir()?;
+    for m in data.mods.iter().filter(|m| ids.contains(&m.id)) {
+        match fs::remove_file(dir.join(&m.file_name)) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(format!("Could not delete {}: {e}", m.name));
+            }
+            _ => logs::info(format!("Deleted {}", m.name)),
+        }
+        if let Some(t) = &m.thumb {
+            let _ = fs::remove_file(sub_dir("thumbs")?.join(t));
+        }
+    }
+    data.mods.retain(|m| !ids.contains(&m.id));
+    save(&data)?;
+    profiles::forget_mods(&ids)
+}
 
-    let (mod_type, source, registry_mod_id, registry_slug, display_name) = match &registry_meta {
-        Some(meta) => (
-            string_to_mod_type(&meta.mod_type),
-            ModSource::Registry,
-            Some(meta.mod_id.clone()),
-            Some(meta.slug.clone()),
-            meta.name.clone(),
-        ),
-        None => (
-            detect_mod_type(&dest_path),
-            ModSource::Local,
-            None,
-            None,
-            file_name_to_display_name(&dest_file_name),
-        ),
+#[tauri::command(async)]
+pub fn reveal_mod(id: String) -> Res<()> {
+    let _guard = lock_store();
+    let data = load()?;
+    let m = data.mods.iter().find(|m| m.id == id).ok_or("Mod not found")?;
+    tauri_plugin_opener::reveal_item_in_dir(library_dir()?.join(&m.file_name)).map_err(err)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundMod {
+    path: String,
+    name: String,
+    size: u64,
+    mod_type: ModType,
+    modified: i64,
+    /// "downloads" or "game"
+    origin: &'static str,
+}
+
+fn is_ours(name: &str) -> bool {
+    let n = name.to_lowercase();
+    n.contains("beammp") || n == bridge_zip()
+}
+
+fn bridge_zip() -> &'static str {
+    super::bridge::ZIP_NAME
+}
+
+/// Mods that could be added: fresh downloads and archives in the game folder.
+#[tauri::command(async)]
+pub fn find_mods() -> Res<Vec<FoundMod>> {
+    let library = {
+        let _guard = lock_store();
+        load()?
     };
+    let mut places: Vec<(PathBuf, &'static str)> = Vec::new();
+    if let Some(d) = dirs::download_dir() {
+        places.push((d, "downloads"));
+    }
+    if let Ok(m) = game::mods_dir() {
+        places.push((m.join("repo"), "game"));
+        places.push((m, "game"));
+    }
+    let mut found = Vec::new();
+    for (dir, origin) in places {
+        for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            let file_name = entry.file_name().to_string_lossy().to_string();
+            let Ok(meta) = entry.metadata() else { continue };
+            if !meta.is_file() || !has_ext(&path, "zip") || is_ours(&file_name) {
+                continue;
+            }
+            // Downloads are offered once; originals in the game folder stay listed,
+            // since they load in every profile until they are moved
+            if origin == "downloads" && library.mods.iter().any(|m| m.size == meta.len()) {
+                continue;
+            }
+            let Ok(mut zip) = archive::open(&path) else { continue };
+            let list = archive::entries(&mut zip);
+            let mod_type = archive::classify(list.iter().map(|(_, n)| n.as_str()));
+            if origin == "downloads" && mod_type == ModType::Unknown {
+                continue;
+            }
+            found.push(FoundMod {
+                name: archive::display_name(&file_name),
+                path: path.to_string_lossy().to_string(),
+                size: meta.len(),
+                modified: modified_secs(&meta),
+                mod_type,
+                origin,
+            });
+        }
+    }
+    found.sort_by_key(|f| std::cmp::Reverse(f.modified));
+    Ok(found)
+}
 
-    let now = now_timestamp();
-    let library_mod = LibraryMod {
-        id: generate_id(),
-        name: display_name,
-        file_name: dest_file_name,
-        size: metadata.len(),
-        mod_type,
-        date_added: now,
-        date_modified: now,
-        source,
-        registry_mod_id,
-        registry_slug,
-    };
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::archive::tests::make_zip;
 
-    let mut data = load_library_data();
-    data.mods.push(library_mod.clone());
-    save_library_data(&data)?;
+    fn folder() -> PathBuf {
+        let d = std::env::temp_dir().join(format!("beamlore-lib-{}", new_id()));
+        fs::create_dir_all(&d).unwrap();
+        d
+    }
 
-    Ok(library_mod)
+    #[test]
+    fn follows_changes_made_outside_the_app() {
+        let dir = folder();
+        make_zip(&dir.join("a.zip"), &[("vehicles/x/a.jbeam", b"1")]);
+        let mut data = LibraryData::default();
+        assert!(reconcile(&mut data, &dir));
+        assert_eq!((data.mods.len(), data.mods[0].missing), (1, false));
+        assert!(!reconcile(&mut data, &dir));
+
+        fs::remove_file(dir.join("a.zip")).unwrap();
+        assert!(reconcile(&mut data, &dir));
+        assert!(data.mods[0].missing);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn imports_once_and_restores_missing_mods() {
+        let (src, dir) = (folder(), folder());
+        let file = src.join("covet.zip");
+        make_zip(&file, &[("vehicles/x/a.jbeam", b"1")]);
+        let mut data = LibraryData::default();
+        let (first, dup) = import_one(&file, &mut data, &dir).unwrap();
+        assert!(!dup);
+        assert!(import_one(&file, &mut data, &dir).unwrap().1);
+
+        fs::remove_file(dir.join("covet.zip")).unwrap();
+        reconcile(&mut data, &dir);
+        let (again, dup) = import_one(&file, &mut data, &dir).unwrap();
+        assert!(!dup);
+        assert_eq!(again.id, first.id);
+        assert_eq!(data.mods.len(), 1);
+
+        fs::write(src.join("bad.zip"), "no zip").unwrap();
+        assert!(import_one(&src.join("bad.zip"), &mut data, &dir).is_err());
+        fs::remove_dir_all(src).unwrap();
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn reads_library_files_of_older_versions() {
+        let old = r#"{"mods":[{"id":"1","name":"A","fileName":"a.zip","size":3,"modType":"unknown","dateAdded":1,"dateModified":1,"source":"registry","registryModId":"x","registrySlug":"y"}]}"#;
+        let data: LibraryData = serde_json::from_str(old).unwrap();
+        assert_eq!((data.mods[0].name.as_str(), data.mods[0].scan), ("A", 0));
+    }
 }

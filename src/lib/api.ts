@@ -1,135 +1,143 @@
-// API client for the Beamlore backend
+import { invoke } from "@tauri-apps/api/core";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:9999";
-const WEB_URL = import.meta.env.VITE_WEB_URL || API_URL.replace(":9999", ":3000");
+export type ModType = "vehicle" | "map" | "ui" | "sound" | "mixed" | "unknown";
 
-interface RequestOptions extends RequestInit {
-  params?: Record<string, string | number | boolean | undefined>;
-}
-
-async function request<T>(
-  endpoint: string,
-  options: RequestOptions = {}
-): Promise<T> {
-  const { params, ...init } = options;
-
-  let url = `${API_URL}/api/v1${endpoint}`;
-
-  if (params) {
-    const searchParams = new URLSearchParams();
-    Object.entries(params).forEach(([key, value]) => {
-      if (value !== undefined) {
-        searchParams.append(key, String(value));
-      }
-    });
-    const queryString = searchParams.toString();
-    if (queryString) {
-      url += `?${queryString}`;
-    }
-  }
-
-  const response = await fetch(url, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...init.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.message || `Request failed: ${response.status}`);
-  }
-
-  return response.json();
-}
-
-// Types
 export interface Mod {
   id: string;
-  slug: string;
   name: string;
-  shortDescription: string;
-  description?: string;
-  modType: "vehicle" | "map" | "ui" | "sound" | "mixed" | "unknown";
-  authorId: string;
-  authorName: string;
-  thumbnailUrl?: string;
-  downloadCount: number;
-  favoriteCount: number;
-  rating?: number;
-  ratingCount: number;
-  status: "draft" | "pending" | "published" | "rejected" | "archived";
-  createdAt: string;
-  updatedAt: string;
-  publishedAt?: string;
-}
-
-export interface ModDetail extends Mod {
-  versions: ModVersion[];
-  screenshots: ModScreenshot[];
-  tags: Tag[];
-  isFavorited?: boolean;
-}
-
-export interface ModVersion {
-  id: string;
-  modId: string;
-  version: string;
-  changelog?: string;
-  fileUrl: string;
   fileName: string;
-  fileSize: number;
-  gameVersion?: string;
-  downloadCount: number;
-  createdAt: string;
+  size: number;
+  modType: ModType;
+  dateAdded: number;
+  author: string | null;
+  version: string | null;
+  thumb: string | null;
+  missing: boolean;
 }
 
-export interface ModScreenshot {
-  id: string;
-  modId: string;
-  imageUrl: string;
-  caption?: string;
-  sortOrder: number;
-}
-
-export interface Tag {
+export interface Profile {
   id: string;
   name: string;
-  slug: string;
-  description?: string;
-  color?: string;
+  mods: { modId: string; enabled: boolean }[];
+  createdAt: number;
+  updatedAt: number;
+  lastPlayed: number | null;
 }
 
-export interface ModsListResponse {
-  mods: Mod[];
-  total: number;
+export interface Setup {
+  exe: string | null;
+  userFolder: string | null;
+  version: string | null;
+  exeIsCustom: boolean;
+  userFolderIsCustom: boolean;
+  companion: boolean;
+  companionVersion: string | null;
+  beammp: string | null;
+  beammpVersion: string | null;
+  thumbs: string;
 }
 
-export interface ModsListParams {
-  search?: string;
-  modType?: string;
-  tag?: string;
-  sort?: "newest" | "popular" | "downloads" | "updated";
-  order?: "asc" | "desc";
-  limit?: number;
-  offset?: number;
+export interface GameState {
+  running: boolean;
+  beammpRunning: boolean;
+  status: {
+    gameState: string | null;
+    level: { name: string | null; isLoaded: boolean } | null;
+    vehicle: { name: string | null } | null;
+    multiplayer: {
+      isOnline: boolean;
+      isConnecting: boolean;
+      serverName: string | null;
+      players: number | null;
+      maxPlayers: number | null;
+      ping: number | null;
+    } | null;
+  } | null;
 }
 
-// Mods API (public endpoints)
-export const modsApi = {
-  list: (params?: ModsListParams) =>
-    request<ModsListResponse>("/mods", { params: params as RequestOptions["params"] }),
+export interface FoundMod {
+  path: string;
+  name: string;
+  size: number;
+  modType: ModType;
+  modified: number;
+  origin: "downloads" | "game";
+}
 
-  get: (slug: string) => request<ModDetail>(`/mods/${slug}`),
+export interface ImportResult {
+  file: string;
+  libraryMod: Mod | null;
+  duplicate: boolean;
+  error: string | null;
+}
 
-  getTags: () => request<Tag[]>("/mods/tags"),
+export interface Conflict {
+  mods: [string, string];
+  files: number;
+  example: string;
+}
 
-  getDownloadUrl: (modId: string, versionId: string) =>
-    request<{ downloadUrl: string; fileName: string }>(
-      `/mods/${modId}/versions/${versionId}/download`
-    ),
+export interface Server {
+  name: string;
+  description: string;
+  owner: string;
+  map: string;
+  ip: string;
+  port: number;
+  players: number;
+  maxPlayers: number;
+  mods: number;
+  modsSize: number;
+  tags: string;
+  location: string;
+  playerNames: string[];
+  official: boolean;
+  password: boolean;
+}
+
+export interface LogEntry {
+  timestamp: number;
+  level: "info" | "warning" | "error" | "debug";
+  message: string;
+  details: string | null;
+}
+
+type Target = Pick<Server, "ip" | "port" | "name">;
+
+export const api = {
+  setup: () => invoke<Setup>("get_setup"),
+  setGameExe: (path: string | null) => invoke<void>("set_game_exe", { path }),
+  setUserFolder: (path: string | null) => invoke<void>("set_user_folder", { path }),
+  setBeammpPath: (path: string | null) => invoke<void>("set_beammp_path", { path }),
+  setCompanion: (on: boolean) => invoke<void>("set_companion", { on }),
+  openPlace: (place: "library" | "mods" | "game" | "data") => invoke<void>("open_place", { place }),
+  pollGame: () => invoke<GameState>("poll_game"),
+  launch: (profileId: string, multiplayer: boolean, server?: Target) =>
+    invoke<{ mods: number; missing: string[] }>("launch", { profileId, multiplayer, server: server ?? null }),
+
+  library: () => invoke<{ mods: Mod[] }>("get_library"),
+  importMods: (paths: string[], moveFromGame = false) => invoke<ImportResult[]>("import_mods", { paths, moveFromGame }),
+  renameMod: (id: string, name: string) => invoke<void>("rename_mod", { id, name }),
+  deleteMods: (ids: string[]) => invoke<void>("delete_mods", { ids }),
+  revealMod: (id: string) => invoke<void>("reveal_mod", { id }),
+  findMods: () => invoke<FoundMod[]>("find_mods"),
+
+  profiles: () => invoke<{ profiles: Profile[]; activeProfileId: string }>("get_profiles"),
+  createProfile: (name: string, copyFrom?: string) => invoke<Profile>("create_profile", { name, copyFrom: copyFrom ?? null }),
+  renameProfile: (id: string, name: string) => invoke<void>("rename_profile", { id, name }),
+  deleteProfile: (id: string) => invoke<void>("delete_profile", { id }),
+  setActiveProfile: (id: string) => invoke<void>("set_active_profile", { id }),
+  setProfileMods: (id: string, modIds: string[], state: "on" | "off" | "out") =>
+    invoke<Profile>("set_profile_mods", { id, modIds, state }),
+  findConflicts: (id: string) => invoke<Conflict[]>("find_conflicts", { id }),
+  exportProfile: (id: string, path: string) => invoke<void>("export_profile", { id, path }),
+  importProfile: (path: string) => invoke<Profile>("import_profile", { path }),
+
+  servers: () => invoke<Server[]>("get_servers"),
+  joinRunning: (server: Target) => invoke<boolean>("join_running", { server }),
+
+  appLog: () => invoke<LogEntry[]>("get_app_log"),
+  clearAppLog: () => invoke<void>("clear_app_log"),
+  gameLog: () => invoke<LogEntry[]>("get_game_log"),
+  revealGameLog: () => invoke<void>("reveal_game_log"),
 };
-
-export { API_URL, WEB_URL };

@@ -1,203 +1,148 @@
-use crate::models::{GameLogInfo, LogEntry, LogLevel, LogSource};
+use super::game;
+use crate::core::*;
+use serde::{Deserialize, Serialize};
 use std::fs;
-use std::io::{BufRead, BufReader};
-use std::path::PathBuf;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
 
-fn get_beamng_base_path() -> Option<PathBuf> {
-    dirs::data_local_dir().map(|p| p.join("BeamNG").join("BeamNG.drive"))
+const KEEP: usize = 1000;
+const MAX_LOG: u64 = 1 << 20;
+const TAIL: u64 = 2 << 20;
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    Info,
+    Warning,
+    Error,
+    Debug,
 }
 
-fn get_beamlore_data_dir() -> Option<PathBuf> {
-    dirs::data_local_dir().map(|p| p.join("beamlore"))
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogEntry {
+    /// Unix seconds in the app log, seconds since start in the game log
+    #[serde(default)]
+    timestamp: f64,
+    level: Level,
+    message: String,
+    #[serde(default)]
+    details: Option<String>,
 }
 
-fn get_app_log_file() -> Option<PathBuf> {
-    get_beamlore_data_dir().map(|p| p.join("activity.log"))
+fn file() -> Res<PathBuf> {
+    Ok(data_dir()?.join("activity.log"))
 }
 
-fn now_timestamp() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs() as i64
-}
-
-fn generate_log_id() -> String {
-    use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
-
-    let mut hasher = DefaultHasher::new();
-    now_timestamp().hash(&mut hasher);
-    std::thread::current().id().hash(&mut hasher);
-    format!("{:x}", hasher.finish())
-}
-
-#[tauri::command]
-pub async fn get_app_logs(limit: Option<usize>) -> Result<Vec<LogEntry>, String> {
-    let path = get_app_log_file().ok_or("Could not determine log file path")?;
-
-    if !path.exists() {
-        return Ok(Vec::new());
+fn add(level: Level, message: String, details: Option<String>) {
+    // Never writes into the real log from unit tests
+    if cfg!(test) {
+        return;
     }
+    let _ = (|| -> Res<()> {
+        let path = file()?;
+        if fs::metadata(&path).is_ok_and(|m| m.len() > MAX_LOG) {
+            let text = fs::read_to_string(&path).map_err(err)?;
+            let lines: Vec<&str> = text.lines().collect();
+            write_atomic(&path, (lines[lines.len().saturating_sub(KEEP)..].join("\n") + "\n").as_bytes())?;
+        }
+        let entry = LogEntry { timestamp: now() as f64, level, message, details };
+        let mut f = fs::OpenOptions::new().create(true).append(true).open(path).map_err(err)?;
+        writeln!(f, "{}", serde_json::to_string(&entry).map_err(err)?).map_err(err)
+    })();
+}
 
-    let file = fs::File::open(&path).map_err(|e| e.to_string())?;
-    let reader = BufReader::new(file);
-    let limit = limit.unwrap_or(500);
+pub fn info(message: impl Into<String>) {
+    add(Level::Info, message.into(), None);
+}
 
+pub fn error(message: impl Into<String>, details: &str) {
+    add(Level::Error, message.into(), Some(details.into()));
+}
+
+#[tauri::command(async)]
+pub fn get_app_log() -> Res<Vec<LogEntry>> {
+    let text = match fs::read_to_string(file()?) {
+        Ok(t) => t,
+        Err(_) => return Ok(Vec::new()),
+    };
+    Ok(text.lines().rev().filter_map(|l| serde_json::from_str(l).ok()).take(KEEP).collect())
+}
+
+#[tauri::command(async)]
+pub fn clear_app_log() -> Res<()> {
+    fs::write(file()?, "").map_err(err)
+}
+
+/// Newest lines first. Only the end of the file is read, it can grow large.
+#[tauri::command(async)]
+pub fn get_game_log() -> Res<Vec<LogEntry>> {
+    let Some(path) = game_log_path() else { return Ok(Vec::new()) };
+    let text = read_tail(&path, TAIL)?;
     let mut entries: Vec<LogEntry> = Vec::new();
-
-    for line in reader.lines() {
-        let line = line.map_err(|e| e.to_string())?;
-        if let Ok(entry) = serde_json::from_str::<LogEntry>(&line) {
-            entries.push(entry);
+    for line in text.lines().filter(|l| !l.trim().is_empty()) {
+        match parse_line(line) {
+            Some(e) => entries.push(e),
+            // stack traces continue the entry above
+            None => match entries.last_mut() {
+                Some(last) => last.details.get_or_insert_default().push_str(&format!("{line}\n")),
+                None => entries.push(LogEntry { timestamp: 0.0, level: Level::Info, message: line.into(), details: None }),
+            },
         }
     }
-
     entries.reverse();
-    entries.truncate(limit);
-
+    entries.truncate(3000);
     Ok(entries)
 }
 
-#[tauri::command]
-pub async fn add_app_log(level: String, message: String, details: Option<String>) -> Result<LogEntry, String> {
-    let dir = get_beamlore_data_dir().ok_or("Could not determine data directory")?;
-    if !dir.exists() {
-        fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+#[tauri::command(async)]
+pub fn reveal_game_log() -> Res<()> {
+    let path = game_log_path().ok_or("The game has not written a log yet")?;
+    tauri_plugin_opener::reveal_item_in_dir(path).map_err(err)
+}
+
+fn game_log_path() -> Option<PathBuf> {
+    let dir = game::user_dir().ok()?;
+    ["beamng.log", "beamng.drive.log"].iter().map(|n| dir.join(n)).find(|p| p.is_file())
+}
+
+fn read_tail(path: &Path, max: u64) -> Res<String> {
+    let mut f = fs::File::open(path).map_err(err)?;
+    let len = f.metadata().map_err(err)?.len();
+    let cut = len > max;
+    if cut {
+        f.seek(SeekFrom::End(-(max as i64))).map_err(err)?;
     }
+    let mut bytes = Vec::new();
+    f.take(max).read_to_end(&mut bytes).map_err(err)?;
+    let text = String::from_utf8_lossy(&bytes).to_string();
+    Ok(if cut { text.split_once('\n').map_or(String::new(), |(_, t)| t.to_string()) } else { text })
+}
 
-    let path = get_app_log_file().ok_or("Could not determine log file path")?;
-
-    let log_level = match level.to_lowercase().as_str() {
-        "error" => LogLevel::Error,
-        "warning" | "warn" => LogLevel::Warning,
-        "debug" => LogLevel::Debug,
-        _ => LogLevel::Info,
+/// BeamNG writes `12.345|I|origin|message`
+fn parse_line(line: &str) -> Option<LogEntry> {
+    let mut parts = line.splitn(3, '|');
+    let timestamp = parts.next()?.trim().parse().ok()?;
+    let level = match parts.next()?.trim() {
+        "E" | "F" => Level::Error,
+        "W" => Level::Warning,
+        "D" => Level::Debug,
+        "I" => Level::Info,
+        _ => return None,
     };
-
-    let entry = LogEntry {
-        id: generate_log_id(),
-        timestamp: now_timestamp(),
-        level: log_level,
-        source: LogSource::App,
-        message,
-        details,
-    };
-
-    let mut content = serde_json::to_string(&entry).map_err(|e| e.to_string())?;
-    content.push('\n');
-
-    fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(&path)
-        .map_err(|e| e.to_string())?
-        .write_all(content.as_bytes())
-        .map_err(|e| e.to_string())?;
-
-    Ok(entry)
+    let message = parts.next()?.trim().replacen('|', "  ", 1);
+    Some(LogEntry { timestamp, level, message, details: None })
 }
 
-use std::io::Write;
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[tauri::command]
-pub async fn clear_app_logs() -> Result<(), String> {
-    let path = get_app_log_file().ok_or("Could not determine log file path")?;
-
-    if path.exists() {
-        fs::write(&path, "").map_err(|e| e.to_string())?;
+    #[test]
+    fn takes_the_level_from_its_field_not_from_words() {
+        let e = parse_line("12.5|I|GELua.core| 0 errors found").unwrap();
+        assert_eq!((e.level, e.timestamp), (Level::Info, 12.5));
+        assert_eq!(parse_line("1|E|x|boom").unwrap().level, Level::Error);
+        assert!(parse_line("  at line 12 | of file").is_none());
     }
-
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn get_game_log_info(_version: String) -> Result<Option<GameLogInfo>, String> {
-    let base_path = get_beamng_base_path().ok_or("BeamNG folder not found")?;
-    let log_path = base_path.join("current").join("beamng.log");
-
-    if !log_path.exists() {
-        return Ok(None);
-    }
-
-    let metadata = fs::metadata(&log_path).map_err(|e| e.to_string())?;
-    let last_modified = metadata
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
-
-    Ok(Some(GameLogInfo {
-        path: log_path.to_string_lossy().to_string(),
-        size: metadata.len(),
-        last_modified,
-    }))
-}
-
-#[tauri::command]
-pub async fn get_game_logs(_version: String, limit: Option<usize>) -> Result<Vec<LogEntry>, String> {
-    let base_path = get_beamng_base_path().ok_or("BeamNG folder not found")?;
-    let log_path = base_path.join("current").join("beamng.log");
-
-    if !log_path.exists() {
-        return Ok(Vec::new());
-    }
-
-    let file = fs::File::open(&log_path).map_err(|e| e.to_string())?;
-    let reader = BufReader::new(file);
-    let limit = limit.unwrap_or(500);
-
-    let mut entries: Vec<LogEntry> = Vec::new();
-    let mut line_num = 0;
-
-    for line in reader.lines() {
-        let line = line.map_err(|e| e.to_string())?;
-        line_num += 1;
-
-        let (level, message) = parse_beamng_log_line(&line);
-
-        entries.push(LogEntry {
-            id: format!("game-current-{}", line_num),
-            timestamp: 0,
-            level,
-            source: LogSource::Game,
-            message,
-            details: None,
-        });
-    }
-
-    entries.reverse();
-    entries.truncate(limit);
-
-    Ok(entries)
-}
-
-fn parse_beamng_log_line(line: &str) -> (LogLevel, String) {
-    let lower = line.to_lowercase();
-
-    let level = if lower.contains("error") || lower.contains("exception") || lower.contains("failed") {
-        LogLevel::Error
-    } else if lower.contains("warn") {
-        LogLevel::Warning
-    } else if lower.contains("debug") {
-        LogLevel::Debug
-    } else {
-        LogLevel::Info
-    };
-
-    (level, line.to_string())
-}
-
-#[tauri::command]
-pub async fn open_game_log(_version: String) -> Result<String, String> {
-    let base_path = get_beamng_base_path().ok_or("BeamNG folder not found")?;
-    let log_path = base_path.join("current").join("beamng.log");
-
-    if !log_path.exists() {
-        return Err("Log file not found".to_string());
-    }
-
-    Ok(log_path.to_string_lossy().to_string())
 }

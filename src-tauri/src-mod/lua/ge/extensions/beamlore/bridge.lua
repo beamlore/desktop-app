@@ -138,6 +138,11 @@ local function isBeamMPReady()
     return ok and result
 end
 
+-- Uses the game's own message, so no extra UI app has to be on screen
+local function notify(kind, title, text, duration)
+    guihooks.trigger("toastrMsg", {type = kind, title = title, msg = text, config = {timeOut = duration}})
+end
+
 local function tryBeamMPConnect()
     if not pendingBeamMPConnect then return false end
 
@@ -145,12 +150,7 @@ local function tryBeamMPConnect()
         beammpConnectRetries = beammpConnectRetries + 1
         if beammpConnectRetries >= beammpConnectMaxRetries then
             log("W", "beamlore.bridge", "BeamMP connect timeout - launcher not ready after " .. beammpConnectMaxRetries .. " attempts")
-            guihooks.trigger("BeamloreToast", {
-                title = "Connection Failed",
-                message = "BeamMP launcher not ready. Please connect manually.",
-                icon = "error",
-                duration = 5000
-            })
+            notify("error", "Not connected", "BeamMP is not ready. Join the server from the BeamMP menu", 5000)
             pendingBeamMPConnect = nil
             beammpConnectRetries = 0
             beammpConnectDelay = 0
@@ -180,20 +180,10 @@ local function tryBeamMPConnect()
     end)
 
     if ok then
-        guihooks.trigger("BeamloreToast", {
-            title = "Connecting",
-            message = "Joining " .. (server.name or "server") .. "...",
-            icon = "multiplayer",
-            duration = 3000
-        })
+        notify("info", "Connecting", "Joining " .. (server.name or "server"), 3000)
     else
         log("E", "beamlore.bridge", "Failed to connect to BeamMP server: " .. tostring(err))
-        guihooks.trigger("BeamloreToast", {
-            title = "Connection Failed",
-            message = "Could not connect to server",
-            icon = "error",
-            duration = 5000
-        })
+        notify("error", "Not connected", "The server did not answer", 5000)
     end
 
     return ok
@@ -410,9 +400,7 @@ local function processCommands()
         if cmd.id and not processedCommandIds[cmd.id] then
             processedCommandIds[cmd.id] = true
 
-            if cmd.type == "toast" and cmd.payload then
-                guihooks.trigger("BeamloreToast", cmd.payload)
-            elseif cmd.type == "beammp_connect" and cmd.payload then
+            if cmd.type == "beammp_connect" and cmd.payload then
                 if not pendingBeamMPConnect then
                     log("I", "beamlore.bridge", "Received BeamMP connect command for: " .. (cmd.payload.ip or "unknown") .. ":" .. (cmd.payload.port or "unknown"))
                     pendingBeamMPConnect = {
@@ -427,11 +415,12 @@ local function processCommands()
         end
     end
 
-    local count = 0
-    for _ in pairs(processedCommandIds) do count = count + 1 end
-    if count > 50 then
-        processedCommandIds = {}
+    -- Remember only ids that are still in the file, so nothing runs twice
+    local current = {}
+    for _, cmd in ipairs(data.commands) do
+        if cmd.id then current[cmd.id] = true end
     end
+    processedCommandIds = current
 end
 
 function M.onExtensionLoaded()

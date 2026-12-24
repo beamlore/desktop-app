@@ -1,7 +1,49 @@
-# Tauri + React + Typescript
+<p align="center"><img src="docs/hero.png" alt="Beamlore, a launcher for BeamNG.drive" /></p>
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+**Pick a profile. Hit launch. Only those mods load.**
 
-## Recommended IDE Setup
+## Start
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+1. Install Beamlore
+2. Drop your mod zips into the window
+3. Press **Launch BeamNG**
+
+The game is found through Steam. If not, Beamlore asks once.
+
+## What it does
+
+- **Profiles**: one set of mods for rally, another for drifting
+- **Conflicts**: shows which mods change the same files
+- **Finds mods**: in Downloads and loose ones in the game folder
+- **Servers**: search BeamMP, press Join
+- **Share**: one file holds a profile and its mods
+- **Log**: BeamNG errors, readable
+- **The car**: click it, it dents
+
+<p align="center"><img src="docs/mods.png" alt="The mod list" width="820" /></p>
+
+## Keys
+
+| | |
+| --- | --- |
+| `Ctrl 1` to `5` | Switch page |
+| `Ctrl O` | Add mods |
+| `Ctrl F` | Search |
+
+## Build it
+
+Needs [Node](https://nodejs.org), [pnpm](https://pnpm.io) and [Rust](https://rustup.rs).
+
+```sh
+pnpm install
+pnpm tauri dev     # run
+pnpm tauri build   # installer
+```
+
+## Good to know
+
+- Your mods stay in `%LOCALAPPDATA%\beamlore\library`
+- Windows first. BeamMP works only there
+- Not affiliated with BeamNG or BeamMP
+
+[Something broken?](https://github.com/beamlore/desktop-app/issues/new)

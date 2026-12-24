@@ -1,94 +1,32 @@
-import { ToastProvider } from "@/components/ui";
-import { AppShell, DynamicIslandProvider, useIsland } from "@/components/layout";
-import { ModDropZone } from "@/components/mod";
-import { HomePage, ExplorePage, LibraryPage, ProfilesPage, MultiplayerPage, LogsPage, SettingsPage } from "@/pages";
-import { useUIStore, useProfileStore, useAuthStore } from "@/stores";
-import { useFileDrop } from "@/hooks";
 import { useEffect } from "react";
+import { api } from "./lib/api";
+import { attempt, start, useStore } from "./lib/store";
+import { Logs } from "./pages/Logs";
+import { Mods } from "./pages/Mods";
+import { Play } from "./pages/Play";
+import { Servers } from "./pages/Servers";
+import { Settings } from "./pages/Settings";
+import { Button, Empty } from "./ui/kit";
+import { Shell } from "./ui/Shell";
 
-function AuthInitializer() {
-  const { checkSession } = useAuthStore();
+const views = { play: Play, mods: Mods, servers: Servers, logs: Logs, settings: Settings };
 
-  useEffect(() => {
-    checkSession();
-  }, [checkSession]);
-
-  return null;
-}
-
-function IslandStateConnector({ fileDrop }: { fileDrop: ReturnType<typeof useFileDrop> }) {
-  const island = useIsland();
-  const { isLaunching } = useProfileStore();
-  const { isImporting, importStage, importComplete, importedCount, acknowledgeImport } = fileDrop;
-
-  useEffect(() => {
-    if (isLaunching) {
-      island.setLaunching();
-    } else {
-      island.clearLaunching();
-    }
-  }, [isLaunching, island]);
-
-  useEffect(() => {
-    if (isImporting && !importComplete) {
-      island.setImporting(importStage);
-    }
-  }, [isImporting, importStage, importComplete, island]);
-
-  useEffect(() => {
-    if (importComplete) {
-      island.setImportComplete(importedCount, acknowledgeImport);
-    }
-  }, [importComplete, importedCount, acknowledgeImport, island]);
-
-  return null;
-}
-
-function AppContent() {
-  const { currentPage } = useUIStore();
-  const island = useIsland();
-  const fileDrop = useFileDrop();
-  const { isImporting, importStage, importComplete, importedCount, acknowledgeImport } = fileDrop;
-
-  const handleAcknowledge = () => {
-    acknowledgeImport();
-    island.acknowledgeImport();
-  };
-
+export function App() {
+  const { page, ready, fatal } = useStore();
+  useEffect(() => void start(), []);
+  const View = views[page];
   return (
-    <div className="relative h-full">
-      {currentPage === "home" && <HomePage />}
-      {currentPage === "explore" && <ExplorePage />}
-      {currentPage === "library" && <LibraryPage />}
-      {currentPage === "profiles" && <ProfilesPage />}
-      {currentPage === "multiplayer" && <MultiplayerPage />}
-      {currentPage === "logs" && <LogsPage />}
-      {currentPage === "settings" && <SettingsPage />}
-
-      <ModDropZone
-        isImporting={isImporting}
-        importStage={importStage}
-        importComplete={importComplete}
-        importedCount={importedCount}
-        onAcknowledge={handleAcknowledge}
-      />
-
-      <IslandStateConnector fileDrop={fileDrop} />
-    </div>
+    <Shell>
+      {ready ? (
+        <View />
+      ) : (
+        fatal && (
+          <Empty title="Your library could not be opened" text={fatal}>
+            <Button onClick={() => attempt(() => api.openPlace("data"), "The folder did not open")}>Open folder</Button>
+            <Button kind="primary" onClick={start}>Try again</Button>
+          </Empty>
+        )
+      )}
+    </Shell>
   );
 }
-
-function App() {
-  return (
-    <DynamicIslandProvider>
-      <ToastProvider>
-        <AuthInitializer />
-        <AppShell>
-          <AppContent />
-        </AppShell>
-      </ToastProvider>
-    </DynamicIslandProvider>
-  );
-}
-
-export default App;
