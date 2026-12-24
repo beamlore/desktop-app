@@ -27,6 +27,8 @@ interface State {
   /** The pointer is on the launch button */
   aiming: boolean;
   importing: boolean;
+  /** A newer Beamlore. Ready means it is downloaded and waits for a restart */
+  update: { version: string; ready: boolean } | null;
   toasts: Toast[];
 }
 
@@ -44,6 +46,7 @@ export const useStore = create<State>(() => ({
   starting: false,
   aiming: false,
   importing: false,
+  update: null,
   toasts: [],
 }));
 
@@ -195,6 +198,7 @@ export async function launch(multiplayer: boolean, server?: Server) {
     "The game did not start",
   );
   if (!report) return set({ starting: false });
+  if (report.firstStart) toast("First start of BeamNG", { detail: "It sets itself up now. Your mods load from the next start on" });
   if (report.missing.length) {
     toast(`Started without ${count(report.missing.length, "missing mod")}`, { detail: report.missing.join(", "), bad: true });
   }

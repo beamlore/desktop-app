@@ -113,7 +113,7 @@ export const api = {
   openPlace: (place: "library" | "mods" | "game" | "data") => invoke<void>("open_place", { place }),
   pollGame: () => invoke<GameState>("poll_game"),
   launch: (profileId: string, multiplayer: boolean, server?: Target) =>
-    invoke<{ mods: number; missing: string[] }>("launch", { profileId, multiplayer, server: server ?? null }),
+    invoke<{ mods: number; missing: string[]; firstStart: boolean }>("launch", { profileId, multiplayer, server: server ?? null }),
 
   library: () => invoke<{ mods: Mod[] }>("get_library"),
   importMods: (paths: string[], moveFromGame = false) => invoke<ImportResult[]>("import_mods", { paths, moveFromGame }),

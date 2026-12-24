@@ -213,11 +213,13 @@ fn link_mods(files: &[String], from: &Path, dest: &Path) -> Res<()> {
     Ok(())
 }
 
-#[derive(Serialize)]
+#[derive(Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncReport {
     pub mods: usize,
     pub missing: Vec<String>,
+    /// The game never ran before, so no mods could be handed over
+    pub first_start: bool,
 }
 
 /// Puts the profile's enabled mods into the game.
@@ -232,7 +234,7 @@ pub fn sync(id: &str, multiplayer: bool) -> Res<SyncReport> {
     let mut data = load()?;
     find(&mut data, id)?.last_played = Some(now());
     save(&data)?;
-    Ok(SyncReport { mods: files.len(), missing })
+    Ok(SyncReport { mods: files.len(), missing, first_start: false })
 }
 
 #[tauri::command(async)]

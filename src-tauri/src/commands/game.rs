@@ -54,7 +54,7 @@ pub fn user_dir() -> Res<PathBuf> {
     roots
         .iter()
         .find_map(|r| user_dir_in(r))
-        .ok_or("BeamNG.drive was not found. Start the game once, or choose its folder in the settings".into())
+        .ok_or("BeamNG has no folder for mods yet. Start the game once, or choose the folder in the settings".into())
 }
 
 pub fn mods_dir() -> Res<PathBuf> {
@@ -63,8 +63,21 @@ pub fn mods_dir() -> Res<PathBuf> {
     Ok(dir)
 }
 
+/// A value from BeamNG.drive.ini, which the game keeps next to its user folder since 0.37
+fn ini_value(dir: &Path, key: &str) -> Option<String> {
+    let text = std::fs::read_to_string(dir.parent()?.with_extension("drive.ini")).ok()?;
+    text.trim_start_matches('\u{feff}')
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .find(|(k, _)| k.trim() == key)
+        .map(|(_, v)| v.trim().to_string())
+}
+
 fn game_version(dir: &Path) -> Option<String> {
     let short = |v: &str| v.trim().split('.').take(2).collect::<Vec<_>>().join(".");
+    if let Some(v) = ini_value(dir, "version") {
+        return Some(short(&v));
+    }
     let file = std::fs::read_to_string(dir.join("version.txt")).unwrap_or_default();
     if !file.trim().is_empty() {
         return Some(short(&file));
@@ -131,6 +144,8 @@ fn game_exe() -> Option<PathBuf> {
     steam_libraries()
         .into_iter()
         .map(|l| l.join("steamapps").join("common").join("BeamNG.drive").join("Bin64").join(EXE))
+        // The game notes its own place, which also covers copies outside Steam
+        .chain(user_dir().ok().and_then(|d| ini_value(&d, "installPath")).map(|p| Path::new(&p).join("Bin64").join(EXE)))
         .find(|p| p.is_file())
 }
 
@@ -259,14 +274,20 @@ fn start(profile_id: &str, multiplayer: bool, server: Option<bridge::Server>) ->
     } else {
         game_exe().ok_or("BeamNG.drive was not found. Choose the game in the settings")?
     };
-    let report = profiles::sync(profile_id, multiplayer)?;
-    bridge::clear_commands();
-    if settings().companion {
-        bridge::install()?;
-    }
-    if let Some(s) = server {
-        bridge::queue_connect(s)?;
-    }
+    // Before its first start the game has no folder for mods yet, it creates that itself
+    let report = if user_dir().is_err() {
+        profiles::SyncReport { first_start: true, ..Default::default() }
+    } else {
+        let report = profiles::sync(profile_id, multiplayer)?;
+        bridge::clear_commands();
+        if settings().companion {
+            bridge::install()?;
+        }
+        if let Some(s) = server {
+            bridge::queue_connect(s)?;
+        }
+        report
+    };
 
     let mut cmd = Command::new(&program);
     if let Some(dir) = program.parent() {
@@ -308,6 +329,18 @@ mod tests {
         let current = root.join("BeamNG").join("BeamNG.drive").join("current");
         std::fs::create_dir_all(&current).unwrap();
         assert_eq!(user_dir_in(&root).unwrap(), current);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn reads_version_and_place_from_the_ini() {
+        let root = std::env::temp_dir().join(format!("beamlore-ini-{}", new_id()));
+        let current = root.join("BeamNG").join("BeamNG.drive").join("current");
+        std::fs::create_dir_all(&current).unwrap();
+        assert_eq!(game_version(&current), None);
+        std::fs::write(root.join("BeamNG").join("BeamNG.drive.ini"), "\u{feff}version = 0.41.0.0\r\ninstallPath = S:\\Games\\BeamNG.drive\\\r\n").unwrap();
+        assert_eq!(game_version(&current).as_deref(), Some("0.41"));
+        assert_eq!(ini_value(&current, "installPath").as_deref(), Some("S:\\Games\\BeamNG.drive\\"));
         std::fs::remove_dir_all(root).unwrap();
     }
 

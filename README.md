@@ -4,11 +4,12 @@
 
 ## Start
 
-1. Install Beamlore
+1. [Download Beamlore](https://github.com/beamlore/desktop-app/releases/latest) and install it
 2. Drop your mod zips into the window
 3. Press **Launch BeamNG**
 
 The game is found through Steam. If not, Beamlore asks once.
+Updates load by themselves. Press **Restart to update** when it shows up.
 
 ## What it does
 
@@ -39,6 +40,13 @@ pnpm install
 pnpm tauri dev     # run
 pnpm tauri build   # installer
 ```
+
+## Release it
+
+1. Raise `version` in `package.json`
+2. Push to `main`
+
+GitHub builds, signs and publishes it. Every installed Beamlore gets the update.
 
 ## Good to know
 

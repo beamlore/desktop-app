@@ -1,7 +1,7 @@
 {
   "name": "Beamlore Companion",
   "authors": "Beamlore Team",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "beamng_version": "0.40.x",
   "tagline": "Connects BeamNG with the Beamlore launcher"
 }
