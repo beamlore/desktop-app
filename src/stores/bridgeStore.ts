@@ -1,10 +1,14 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
-import type { GameStatus, ToastCommand } from "@/types";
+import type { GameDetectionSource, GameStatus, ToastCommand } from "@/types";
 
 interface BridgeState {
   gameStatus: GameStatus | null;
   isConnected: boolean;
+  isProcessRunning: boolean;
+  isGameRunning: boolean;
+  detectionSource: GameDetectionSource;
+  showNoModWarning: boolean;
   companionModInstalled: boolean;
   companionModVersion: string | null;
   isPolling: boolean;
@@ -21,11 +25,19 @@ interface BridgeState {
   ensureCompanionMod: () => Promise<void>;
 }
 
+const NO_MOD_WARNING_DELAY_MS = 60_000;
+
 let pollingInterval: ReturnType<typeof setInterval> | null = null;
+let isFetchingStatus = false;
+let processFallbackSince: number | null = null;
 
 export const useBridgeStore = create<BridgeState>((set, get) => ({
   gameStatus: null,
   isConnected: false,
+  isProcessRunning: false,
+  isGameRunning: false,
+  detectionSource: "none",
+  showNoModWarning: false,
   companionModInstalled: false,
   companionModVersion: null,
   isPolling: false,
@@ -48,19 +60,59 @@ export const useBridgeStore = create<BridgeState>((set, get) => ({
       clearInterval(pollingInterval);
       pollingInterval = null;
     }
+    processFallbackSince = null;
     set({ isPolling: false });
   },
 
   fetchStatus: async () => {
+    if (isFetchingStatus) return;
+    isFetchingStatus = true;
+
     try {
-      const status = await invoke<GameStatus | null>("get_game_bridge_status");
+      let status: GameStatus | null = null;
+      try {
+        status = await invoke<GameStatus | null>("get_game_bridge_status");
+      } catch {
+        status = null;
+      }
+
+      if (status?.connected) {
+        processFallbackSince = null;
+        set({
+          gameStatus: status,
+          isConnected: true,
+          isProcessRunning: true,
+          isGameRunning: true,
+          detectionSource: "bridge",
+          showNoModWarning: false,
+          error: null,
+        });
+        return;
+      }
+
+      const processRunning = await invoke<boolean>("is_beamng_running").catch(() => false);
+      let showNoModWarning = false;
+      if (processRunning) {
+        const now = Date.now();
+        if (processFallbackSince === null) {
+          processFallbackSince = now;
+        }
+        showNoModWarning = now - processFallbackSince >= NO_MOD_WARNING_DELAY_MS;
+      } else {
+        processFallbackSince = null;
+      }
+
       set({
-        gameStatus: status,
-        isConnected: status?.connected ?? false,
+        gameStatus: null,
+        isConnected: false,
+        isProcessRunning: processRunning,
+        isGameRunning: processRunning,
+        detectionSource: processRunning ? "process" : "none",
+        showNoModWarning,
         error: null,
       });
-    } catch {
-      set({ gameStatus: null, isConnected: false });
+    } finally {
+      isFetchingStatus = false;
     }
   },
 
