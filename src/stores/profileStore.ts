@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { invoke } from "@tauri-apps/api/core";
+import { message } from "@tauri-apps/plugin-dialog";
 import type { Profile, ProfilesData } from "@/types";
 
 interface ProfileStore {
@@ -126,13 +127,13 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
       try {
         const isInstalled = await invoke<boolean>("is_companion_mod_installed");
         const currentVersion = isInstalled ? await invoke<string | null>("get_companion_mod_version") : null;
+        const expectedVersion = await invoke<string>("get_bundled_companion_mod_version");
         const expectedVersion = await invoke<string>("get_bundled_companion_mod_version").catch(() => "1.0.12");
 
         if (!isInstalled || currentVersion !== expectedVersion) {
           await invoke("install_companion_mod");
           await new Promise(r => setTimeout(r, 500));
 
-          const { message } = await import("@tauri-apps/plugin-dialog");
           await message(
             isInstalled
               ? `Companion mod updated to v${expectedVersion}.`
@@ -141,7 +142,6 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
           );
         }
       } catch (e) {
-        const { message } = await import("@tauri-apps/plugin-dialog");
         await message(`Install error: ${e}`, { title: "Error", kind: "error" });
       }
 

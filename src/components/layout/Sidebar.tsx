@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useUIStore, useAuthStore } from "@/stores";
 import { Logo } from "@/components/ui";
+import { WEB_URL } from "@/lib/api";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useRef, useEffect } from "react";
 
@@ -60,7 +62,6 @@ export function Sidebar() {
   }, [deviceAuth.isPolling, deviceAuth.userCode]);
 
   const handleLogin = async () => {
-    console.log("[Sidebar] Login button clicked");
     await login();
   };
 
@@ -187,16 +188,16 @@ export function Sidebar() {
                   </div>
 
                   <div className="py-1">
-                    <a
-                      href={`${import.meta.env.VITE_API_URL || "http://localhost:9999"}`.replace(":9999", ":3000") + "/mods"}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2 px-3 py-2 text-[11px] text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
-                      onClick={() => setMenuOpen(false)}
+                    <button
+                      onClick={() => {
+                        openUrl(`${WEB_URL}/mods`);
+                        setMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 px-3 py-2 text-[11px] text-text-secondary hover:text-text-primary hover:bg-bg-elevated transition-colors"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       Open Dashboard
-                    </a>
+                    </button>
                     <button
                       onClick={handleLogout}
                       className="w-full flex items-center gap-2 px-3 py-2 text-[11px] text-error hover:bg-error-muted transition-colors"

@@ -1,6 +1,7 @@
 // API client for the Beamlore backend
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:9999";
+const WEB_URL = import.meta.env.VITE_WEB_URL || API_URL.replace(":9999", ":3000");
 
 interface RequestOptions extends RequestInit {
   params?: Record<string, string | number | boolean | undefined>;
@@ -131,4 +132,4 @@ export const modsApi = {
     ),
 };
 
-export { API_URL };
+export { API_URL, WEB_URL };
