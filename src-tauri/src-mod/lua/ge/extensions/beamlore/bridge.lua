@@ -13,11 +13,120 @@ local beammpConnectRetries = 0
 local beammpConnectMaxRetries = 30
 local beammpConnectDelay = 0
 
+local mpHookedUI = nil
+local origSetPlayerCount = nil
+local origUpdatePlayersList = nil
+local origSetPing = nil
+local origSetServerName = nil
+
+local mpCachedPlayers = nil
+local mpCachedMaxPlayers = nil
+local mpCachedPing = nil
+local mpCachedServerName = nil
+
 local function ensureBridgeFolder()
     if not FS:directoryExists(bridgePath) then
         FS:directoryCreate(bridgePath)
     end
     return true
+end
+
+local function cleanBeamMPName(str)
+    if type(str) ~= "string" then return nil end
+    local cleaned = str:gsub("%^.", ""):gsub("%s+", " "):match("^%s*(.-)%s*$")
+    if not cleaned or cleaned == "" then return nil end
+    return cleaned
+end
+
+local function resetMPCache()
+    mpCachedPlayers = nil
+    mpCachedMaxPlayers = nil
+    mpCachedPing = nil
+    mpCachedServerName = nil
+end
+
+local function unhookBeamMPUI()
+    if mpHookedUI then
+        if origSetPlayerCount ~= nil then
+            mpHookedUI.setPlayerCount = origSetPlayerCount
+        end
+        if origUpdatePlayersList ~= nil then
+            mpHookedUI.updatePlayersList = origUpdatePlayersList
+        end
+        if origSetPing ~= nil then
+            mpHookedUI.setPing = origSetPing
+        end
+        if origSetServerName ~= nil then
+            mpHookedUI.setServerName = origSetServerName
+        end
+    end
+    mpHookedUI = nil
+    origSetPlayerCount = nil
+    origUpdatePlayersList = nil
+    origSetPing = nil
+    origSetServerName = nil
+end
+
+local function hookBeamMPUI()
+    if not UI or mpHookedUI == UI then return end
+    if mpHookedUI ~= nil then
+        unhookBeamMPUI()
+    end
+
+    mpHookedUI = UI
+
+    if type(UI.setPlayerCount) == "function" then
+        origSetPlayerCount = UI.setPlayerCount
+        UI.setPlayerCount = function(playerCount, ...)
+            if type(playerCount) == "string" then
+                local cur, max = playerCount:match("^(%d+)%s*/%s*(%d+)$")
+                if cur and max then
+                    mpCachedPlayers = math.floor(tonumber(cur))
+                    mpCachedMaxPlayers = math.floor(tonumber(max))
+                end
+            end
+            return origSetPlayerCount(playerCount, ...)
+        end
+    end
+
+    if type(UI.updatePlayersList) == "function" then
+        origUpdatePlayersList = UI.updatePlayersList
+        UI.updatePlayersList = function(data, ...)
+            if type(data) == "string" and data ~= "" then
+                local count = 0
+                for entry in data:gmatch("[^,]+") do
+                    if entry:match("%S") then
+                        count = count + 1
+                    end
+                end
+                if count > 0 and mpCachedPlayers == nil then
+                    mpCachedPlayers = count
+                end
+            end
+            return origUpdatePlayersList(data, ...)
+        end
+    end
+
+    if type(UI.setPing) == "function" then
+        origSetPing = UI.setPing
+        UI.setPing = function(ping, ...)
+            local num = tonumber(ping)
+            if num and num >= 0 then
+                mpCachedPing = math.floor(num)
+            end
+            return origSetPing(ping, ...)
+        end
+    end
+
+    if type(UI.setServerName) == "function" then
+        origSetServerName = UI.setServerName
+        UI.setServerName = function(serverName, ...)
+            if type(serverName) == "string" and serverName ~= "" then
+                mpCachedServerName = serverName
+            end
+            return origSetServerName(serverName, ...)
+        end
+    end
 end
 
 local function isBeamMPReady()
@@ -120,7 +229,14 @@ local function getCurrentLevel()
         end
 
         if levelInfo and levelInfo.title then
-            result.name = levelInfo.title
+            local title = levelInfo.title
+            if type(title) == "string" and title:sub(1, 7) == "levels." and translateLanguage then
+                local ok, translated = pcall(translateLanguage, title, title)
+                if ok and type(translated) == "string" and translated ~= "" then
+                    title = translated
+                end
+            end
+            result.name = title
         elseif levelInfo and levelInfo.name then
             result.name = levelInfo.name
         else
@@ -175,16 +291,103 @@ local function getCurrentVehicle()
     }
 end
 
-local function writeStatus()
+local function getMultiplayerInfo(forceOffline)
+    local beammpLoaded = MPCoreNetwork ~= nil
+    local launcherConnected = false
+    local isOnline = false
+    local isConnecting = false
+    local serverName = nil
+    local serverIp = nil
+    local serverPort = nil
+    local players = nil
+    local maxPlayers = nil
+    local ping = nil
+
+    if beammpLoaded then
+        if MPCoreNetwork.isLauncherConnected then
+            local ok, res = pcall(MPCoreNetwork.isLauncherConnected)
+            if ok and res then launcherConnected = true end
+        end
+
+        if not forceOffline then
+            if MPCoreNetwork.isMPSession then
+                local ok, res = pcall(MPCoreNetwork.isMPSession)
+                if ok and res then isOnline = true end
+            end
+            if MPCoreNetwork.isGoingMPSession then
+                local ok, res = pcall(MPCoreNetwork.isGoingMPSession)
+                if ok and res then isConnecting = true end
+            end
+        end
+    end
+
+    if isOnline or isConnecting then
+        if MPCoreNetwork and MPCoreNetwork.getCurrentServer then
+            local ok, srv = pcall(MPCoreNetwork.getCurrentServer)
+            if ok and type(srv) == "table" then
+                serverIp = srv.ip
+                local portNum = tonumber(srv.port)
+                if portNum then
+                    serverPort = math.floor(portNum)
+                end
+                serverName = cleanBeamMPName(srv.name)
+            end
+        end
+
+        if not serverName and mpCachedServerName then
+            serverName = cleanBeamMPName(mpCachedServerName)
+        end
+
+        if not serverName and serverIp then
+            serverName = serverPort and (serverIp .. ":" .. tostring(serverPort)) or serverIp
+        end
+
+        players = mpCachedPlayers
+        maxPlayers = mpCachedMaxPlayers
+        ping = mpCachedPing
+
+        if isOnline and not players and MPVehicleGE and MPVehicleGE.getPlayers then
+            local ok, mpPlayers = pcall(MPVehicleGE.getPlayers)
+            if ok and type(mpPlayers) == "table" then
+                local count = 0
+                for _ in pairs(mpPlayers) do
+                    count = count + 1
+                end
+                if count > 0 then
+                    players = count
+                end
+            end
+        end
+    else
+        resetMPCache()
+    end
+
+    return {
+        isOnline = isOnline,
+        isConnecting = isConnecting,
+        beammpLoaded = beammpLoaded,
+        launcherConnected = launcherConnected,
+        serverName = serverName,
+        serverIp = serverIp,
+        serverPort = serverPort,
+        players = players,
+        maxPlayers = maxPlayers,
+        ping = ping
+    }
+end
+
+local function writeStatus(forceOffline)
+    local multiplayer = getMultiplayerInfo(forceOffline)
     local status = {
         connected = true,
         timestamp = os.time() * 1000,
         gameState = getGameState(),
         level = getCurrentLevel(),
         vehicle = getCurrentVehicle(),
+        multiplayer = multiplayer,
         session = {
             startTime = sessionStartTime or 0,
-            isFreeroam = true
+            isFreeroam = not (multiplayer.isOnline or multiplayer.isConnecting)
         }
     }
 
@@ -235,12 +438,15 @@ function M.onExtensionLoaded()
     log("I", "beamlore.bridge", "Extension loading...")
     sessionStartTime = os.time() * 1000
     ensureBridgeFolder()
+    hookBeamMPUI()
     log("I", "beamlore.bridge", "Bridge initialized, writing to: " .. statusPath)
     writeStatus()
 end
 
 function M.onExtensionUnloaded()
     log("I", "beamlore.bridge", "Extension unloading...")
+    unhookBeamMPUI()
+    resetMPCache()
     local status = {
         connected = false,
         timestamp = os.time() * 1000
@@ -252,6 +458,7 @@ function M.onExtensionUnloaded()
 end
 
 function M.onUpdate(dtReal, dtSim, dtRaw)
+    hookBeamMPUI()
     timer = timer + dtReal
     if timer >= updateInterval then
         timer = 0
@@ -261,6 +468,16 @@ function M.onUpdate(dtReal, dtSim, dtRaw)
             tryBeamMPConnect()
         end
     end
+end
+
+function M.onBeamMPPostJoin()
+    hookBeamMPUI()
+    writeStatus()
+end
+
+function M.onBeamMPServerLeave()
+    resetMPCache()
+    writeStatus(true)
 end
 
 function M.onClientStartMission()

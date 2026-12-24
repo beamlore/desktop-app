@@ -325,6 +325,8 @@ pub async fn sync_profile_to_beamng_internal(profile_id: String, version: String
         disable_beammp_mod(&version)?;
     }
 
+    crate::commands::bridge::ensure_companion_mod_installed_in_path(&mods_path).ok();
+
     if beamlore_mods_path.exists() {
         for entry in fs::read_dir(&beamlore_mods_path).map_err(|e| e.to_string())? {
             let entry = entry.map_err(|e| e.to_string())?;
@@ -365,22 +367,45 @@ pub async fn sync_profile_to_beamng_internal(profile_id: String, version: String
     Ok(())
 }
 
+#[cfg(any(target_os = "windows", test))]
+fn output_contains_beamng_process(stdout: &str) -> bool {
+    stdout.to_ascii_lowercase().contains("beamng.drive.x64.exe")
+}
+
 #[tauri::command]
 pub async fn is_beamng_running() -> Result<bool, String> {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
 
-        let output = std::process::Command::new("tasklist")
-            .args(["/FI", "IMAGENAME eq BeamNG.drive.x64.exe", "/NH"])
-            .creation_flags(CREATE_NO_WINDOW)
-            .output()
-            .map_err(|e| e.to_string())?;
+        tokio::task::spawn_blocking(|| {
+            let output = std::process::Command::new("tasklist")
+                .args(["/FI", "IMAGENAME eq BeamNG.drive.x64.exe", "/NH"])
+                .creation_flags(CREATE_NO_WINDOW)
+                .output()
+                .map_err(|e| e.to_string())?;
 
-        Ok(String::from_utf8_lossy(&output.stdout).contains("BeamNG.drive.x64.exe"))
+            Ok(output_contains_beamng_process(&String::from_utf8_lossy(&output.stdout)))
+        })
+        .await
+        .map_err(|e| e.to_string())?
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "linux")]
+    {
+        tokio::task::spawn_blocking(|| {
+            let output = std::process::Command::new("pgrep")
+                .args(["-f", "BeamNG.drive"])
+                .output()
+                .map_err(|e| e.to_string())?;
+
+            Ok(output.status.success())
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     {
         Ok(false)
     }
@@ -661,4 +686,21 @@ pub async fn import_beamlore_file(path: String) -> Result<Profile, String> {
     save_profiles_data(&profiles_data)?;
 
     Ok(new_profile)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn detects_running_beamng_tasklist_output() {
+        let running = "BeamNG.drive.x64.exe         12345 Console                    1  2,450,000 K\r\n";
+        assert!(output_contains_beamng_process(running));
+
+        let running_lower = "beamng.drive.x64.exe 9876 Console 1 1,024 K";
+        assert!(output_contains_beamng_process(running_lower));
+
+        let not_running = "INFO: No tasks are running which match the specified criteria.\r\n";
+        assert!(!output_contains_beamng_process(not_running));
+    }
 }
