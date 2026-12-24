@@ -60,6 +60,25 @@ pub struct VehicleInfo {
     pub part_config: Option<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct MultiplayerInfo {
+    #[serde(default)]
+    pub is_online: bool,
+    #[serde(default)]
+    pub is_connecting: bool,
+    #[serde(default)]
+    pub beammp_loaded: bool,
+    #[serde(default)]
+    pub launcher_connected: bool,
+    pub server_name: Option<String>,
+    pub server_ip: Option<String>,
+    pub server_port: Option<u16>,
+    pub players: Option<u32>,
+    pub max_players: Option<u32>,
+    pub ping: Option<u32>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GameStatus {
@@ -68,6 +87,8 @@ pub struct GameStatus {
     pub game_state: Option<String>,
     pub level: Option<LevelInfo>,
     pub vehicle: Option<VehicleInfo>,
+    #[serde(default)]
+    pub multiplayer: Option<MultiplayerInfo>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -156,6 +177,7 @@ pub async fn get_game_bridge_status() -> Result<Option<GameStatus>, String> {
             game_state: None,
             level: None,
             vehicle: None,
+            multiplayer: None,
         }));
     }
 
@@ -259,6 +281,7 @@ pub async fn get_bundled_companion_mod_version() -> Result<String, String> {
         .ok_or_else(|| "Companion mod version not found".to_string())
 }
 
+#[allow(dead_code)]
 pub fn clear_beammp_connect_commands() -> Result<(), String> {
     let commands_path = get_bridge_path()
         .ok_or("Could not determine bridge path")?
@@ -271,6 +294,38 @@ pub fn clear_beammp_connect_commands() -> Result<(), String> {
     let mut commands_file = CommandsFile::load(&commands_path);
     commands_file.commands.retain(|cmd| cmd.cmd_type != "beammp_connect");
     commands_file.save(&commands_path)
+}
+
+pub fn ensure_companion_mod_active_in_db(mods_path: &std::path::Path) {
+    let db_path = mods_path.join("db.json");
+    if !db_path.exists() {
+        return;
+    }
+    if let Ok(content) = fs::read_to_string(&db_path) {
+        if let Ok(mut json) = serde_json::from_str::<serde_json::Value>(&content) {
+            if let Some(mods) = json.get_mut("mods").and_then(|m| m.as_object_mut()) {
+                if let Some(companion) = mods.get_mut("beamlore_companion").and_then(|c| c.as_object_mut()) {
+                    if companion.get("active").and_then(|v| v.as_bool()) == Some(true) {
+                        return;
+                    }
+                    companion.insert("active".to_string(), serde_json::Value::Bool(true));
+                    if let Ok(updated) = serde_json::to_string_pretty(&json) {
+                        let _ = fs::write(&db_path, updated);
+                    }
+                }
+            }
+        }
+    }
+}
+
+pub fn ensure_companion_mod_installed_in_path(mods_path: &std::path::Path) -> Result<(), String> {
+    if !mods_path.exists() {
+        fs::create_dir_all(mods_path).map_err(|e| e.to_string())?;
+    }
+    let dest_path = mods_path.join("beamlore_companion.zip");
+    create_companion_mod_zip(&dest_path)?;
+    ensure_companion_mod_active_in_db(mods_path);
+    Ok(())
 }
 
 pub fn install_companion_mod_internal(app: &tauri::AppHandle) -> Result<(), String> {
@@ -295,6 +350,8 @@ pub fn install_companion_mod_internal(app: &tauri::AppHandle) -> Result<(), Stri
         create_companion_mod_zip(&dest_path)?;
     }
 
+    ensure_companion_mod_active_in_db(&mods_path);
+
     Ok(())
 }
 
@@ -309,6 +366,22 @@ pub async fn uninstall_companion_mod() -> Result<(), String> {
 
     if path.exists() {
         fs::remove_file(&path).map_err(|e| e.to_string())?;
+    }
+
+    if let Some(mods_path) = get_beamng_mods_path() {
+        let db_path = mods_path.join("db.json");
+        if db_path.exists() {
+            if let Ok(content) = fs::read_to_string(&db_path) {
+                if let Ok(mut json) = serde_json::from_str::<serde_json::Value>(&content) {
+                    if let Some(mods) = json.get_mut("mods").and_then(|m| m.as_object_mut()) {
+                        mods.remove("beamlore_companion");
+                        if let Ok(updated) = serde_json::to_string_pretty(&json) {
+                            let _ = fs::write(&db_path, updated);
+                        }
+                    }
+                }
+            }
+        }
     }
 
     Ok(())
@@ -386,3 +459,78 @@ const MOD_TOAST_HTML: &str = include_str!("../../src-mod/ui/modules/apps/Beamlor
 const MOD_TOAST_JS: &str = include_str!("../../src-mod/ui/modules/apps/BeamloreToast/app.js");
 const MOD_TOAST_CSS: &str = include_str!("../../src-mod/ui/modules/apps/BeamloreToast/app.css");
 const MOD_TOAST_JSON: &str = include_str!("../../src-mod/ui/modules/apps/BeamloreToast/app.json");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_legacy_status_without_multiplayer() {
+        let json = r#"{
+            "connected": true,
+            "timestamp": 1795296872000,
+            "gameState": "playing",
+            "level": {
+                "isLoaded": true,
+                "name": "Derby",
+                "id": "/levels/derby/info.json"
+            },
+            "vehicle": {
+                "name": "Covet",
+                "id": "1234",
+                "partConfig": "vehicles/covet/base.pc"
+            }
+        }"#;
+
+        let status: GameStatus = serde_json::from_str(json).expect("legacy status should parse");
+        assert!(status.connected);
+        assert_eq!(status.game_state.as_deref(), Some("playing"));
+        assert_eq!(status.level.as_ref().and_then(|l| l.name.as_deref()), Some("Derby"));
+        assert_eq!(status.vehicle.as_ref().and_then(|v| v.name.as_deref()), Some("Covet"));
+        assert_eq!(status.multiplayer, None);
+    }
+
+    #[test]
+    fn parses_online_beammp_status() {
+        let json = r#"{
+            "connected": true,
+            "timestamp": 1795296872000,
+            "gameState": "playing",
+            "level": {
+                "isLoaded": true,
+                "name": "West Coast USA",
+                "id": "/levels/west_coast_usa/info.json"
+            },
+            "multiplayer": {
+                "isOnline": true,
+                "isConnecting": false,
+                "beammpLoaded": true,
+                "launcherConnected": true,
+                "serverName": "CaRP | Career Roleplay",
+                "serverIp": "51.77.68.79",
+                "serverPort": 30824,
+                "players": 14,
+                "maxPlayers": 20,
+                "ping": 32
+            }
+        }"#;
+
+        let status: GameStatus = serde_json::from_str(json).expect("online beammp status should parse");
+        let mp = status.multiplayer.expect("multiplayer info should be present");
+        assert!(mp.is_online);
+        assert!(!mp.is_connecting);
+        assert!(mp.beammp_loaded);
+        assert!(mp.launcher_connected);
+        assert_eq!(mp.server_name.as_deref(), Some("CaRP | Career Roleplay"));
+        assert_eq!(mp.server_ip.as_deref(), Some("51.77.68.79"));
+        assert_eq!(mp.server_port, Some(30824));
+        assert_eq!(mp.players, Some(14));
+        assert_eq!(mp.max_players, Some(20));
+        assert_eq!(mp.ping, Some(32));
+    }
+
+    #[tokio::test]
+    async fn bundled_companion_mod_version_matches_info_json() {
+        assert_eq!(get_bundled_companion_mod_version().await.unwrap(), "1.0.12");
+    }
+}

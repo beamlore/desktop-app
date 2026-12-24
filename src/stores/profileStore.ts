@@ -128,6 +128,7 @@ export const useProfileStore = create<ProfileStore>((set, get) => ({
         const isInstalled = await invoke<boolean>("is_companion_mod_installed");
         const currentVersion = isInstalled ? await invoke<string | null>("get_companion_mod_version") : null;
         const expectedVersion = await invoke<string>("get_bundled_companion_mod_version");
+        const expectedVersion = await invoke<string>("get_bundled_companion_mod_version").catch(() => "1.0.12");
 
         if (!isInstalled || currentVersion !== expectedVersion) {
           await invoke("install_companion_mod");
