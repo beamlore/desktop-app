@@ -1,4 +1,3 @@
-use super::game;
 use crate::core::*;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -88,6 +87,39 @@ pub fn set_beammp_path(path: Option<String>) -> Res<()> {
         return Err(format!("Choose {LAUNCHER}"));
     }
     write_json(&settings_file()?, &BeamMPSettings { custom_launcher_path: path })
+}
+
+/// The same place and the same source that BeamMP uses to update itself. Its installer
+/// would start the game right away, so it is not used here.
+#[tauri::command]
+pub async fn install_beammp() -> Res<()> {
+    const BACKEND: &str = "https://backend.beammp.com";
+    if !cfg!(windows) {
+        return Err("BeamMP works only on Windows".into());
+    }
+    if find_launcher().is_some() {
+        return Ok(());
+    }
+    let offline = |_| "BeamMP cannot be reached".to_string();
+    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(180)).build().map_err(err)?;
+    let get = async |path: &str| client.get(format!("{BACKEND}/{path}")).send().await.and_then(|a| a.error_for_status()).map_err(offline);
+    let hash = get("sha/launcher").await?.text().await.map_err(offline)?;
+    let exe = get("builds/launcher?download=true").await?.bytes().await.map_err(offline)?;
+    check_download(&exe, &hash)?;
+    let dir = dirs::data_dir().ok_or("Could not find the app data folder")?.join("BeamMP-Launcher");
+    fs::create_dir_all(&dir).map_err(err)?;
+    write_atomic(&dir.join(LAUNCHER), &exe)?;
+    crate::commands::logs::info("Installed BeamMP");
+    Ok(())
+}
+
+fn check_download(exe: &[u8], hash: &str) -> Res<()> {
+    use sha2::{Digest, Sha256};
+    let real: String = Sha256::digest(exe).iter().map(|b| format!("{b:02x}")).collect();
+    if !exe.starts_with(b"MZ") || !real.eq_ignore_ascii_case(hash.trim()) {
+        return Err("The download of BeamMP was damaged. Try again".into());
+    }
+    Ok(())
 }
 
 // ---- The BeamMP mod inside the game
@@ -240,14 +272,32 @@ pub async fn get_servers() -> Res<Vec<ServerInfo>> {
     Ok(list)
 }
 
-/// Joins from inside the running game, or tells the caller to launch first.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Join {
+    Joining,
+    /// The game runs without BeamMP, it only loads at the start
+    SinglePlayer,
+    /// The game does not report to Beamlore
+    Silent,
+}
+
+fn can_join(status: Option<&super::bridge::GameStatus>) -> Join {
+    match status {
+        None => Join::Silent,
+        Some(s) if s.multiplayer.as_ref().is_some_and(|m| m.beammp_loaded) => Join::Joining,
+        Some(_) => Join::SinglePlayer,
+    }
+}
+
+/// Joins from inside the running game when that is possible.
 #[tauri::command(async)]
-pub fn join_running(server: super::bridge::Server) -> Res<bool> {
-    let live = super::bridge::status().is_some_and(|s| s.connected);
-    if live && game::settings().companion {
+pub fn join_running(server: super::bridge::Server) -> Res<Join> {
+    let join = can_join(super::bridge::status().as_ref());
+    if join == Join::Joining {
         super::bridge::queue_connect(server)?;
     }
-    Ok(live)
+    Ok(join)
 }
 
 #[cfg(test)]
@@ -269,6 +319,33 @@ mod tests {
     fn cleans_registry_icon_paths() {
         assert_eq!(icon_path(r#""C:\A\BeamMP-Launcher.exe",0"#), PathBuf::from(r"C:\A\BeamMP-Launcher.exe"));
         assert_eq!(icon_path(r"C:\A, B\x.exe"), PathBuf::from(r"C:\A, B\x.exe"));
+    }
+
+    #[test]
+    fn joins_only_when_beammp_is_in_the_game() {
+        let status = |text: &str| serde_json::from_str::<super::super::bridge::GameStatus>(text).unwrap();
+        assert_eq!(can_join(None), Join::Silent);
+        assert_eq!(can_join(Some(&status("{}"))), Join::SinglePlayer);
+        assert_eq!(can_join(Some(&status(r#"{"multiplayer":{"beammpLoaded":false}}"#))), Join::SinglePlayer);
+        assert_eq!(can_join(Some(&status(r#"{"multiplayer":{"beammpLoaded":true}}"#))), Join::Joining);
+    }
+
+    #[test]
+    fn takes_only_the_real_launcher() {
+        let hash = "0c81da814af4d1cf05d3cdb6fdf5d1d6ea2eb3b26d4e4c8c3b9f2a7ab1e0f000";
+        assert!(check_download(b"MZ", hash).is_err());
+        assert!(check_download(b"<html>", "").is_err());
+        use sha2::{Digest, Sha256};
+        let real: String = Sha256::digest(b"MZ launcher").iter().map(|b| format!("{b:02X}")).collect();
+        assert!(check_download(b"MZ launcher", &format!("{real}\n")).is_ok());
+    }
+
+    /// Needs the network and writes to the real place: `cargo test installs_beammp -- --ignored`
+    #[test]
+    #[ignore]
+    fn installs_beammp() {
+        tauri::async_runtime::block_on(install_beammp()).unwrap();
+        assert!(find_launcher().is_some());
     }
 
     #[test]

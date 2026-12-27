@@ -3,6 +3,7 @@ local M = {}
 local bridgePath = "/beamlore/"
 local statusPath = "/beamlore/status.json"
 local commandsPath = "/beamlore/commands.json"
+local noCommands = '{"timestamp":0,"commands":[]}'
 local processedCommandIds = {}
 local updateInterval = 1.5
 local timer = 0
@@ -12,6 +13,10 @@ local pendingBeamMPConnect = nil
 local beammpConnectRetries = 0
 local beammpConnectMaxRetries = 30
 local beammpConnectDelay = 0
+local askedForLogin = false
+
+local switchedOff = {} -- our mods that BeamMP took out for a server
+local leftServer = false
 
 local mpHookedUI = nil
 local origSetPlayerCount = nil
@@ -160,6 +165,23 @@ local function tryBeamMPConnect()
         return false
     end
 
+    -- Servers turn away everyone who is not signed in, as a guest or with an account
+    if MPCoreNetwork.isLoggedIn then
+        local ok, loggedIn = pcall(MPCoreNetwork.isLoggedIn)
+        if ok and not loggedIn then
+            beammpConnectDelay = beammpConnectDelay + updateInterval
+            if beammpConnectDelay > 6 and not askedForLogin then
+                askedForLogin = true
+                notify("info", "Sign in to BeamMP", "Open Multiplayer and sign in or play as a guest. Then you join " .. (pendingBeamMPConnect.name or "the server"), 15000)
+            end
+            return false
+        end
+        if askedForLogin then
+            askedForLogin = false
+            beammpConnectDelay = 0
+        end
+    end
+
     if beammpConnectDelay < 3 then
         if beammpConnectDelay == 0 then
             log("I", "beamlore.bridge", "BeamMP ready, waiting 3 seconds before connecting...")
@@ -187,6 +209,24 @@ local function tryBeamMPConnect()
     end
 
     return ok
+end
+
+local function inSession()
+    if not MPCoreNetwork then return false end
+    local ok, yes = pcall(function() return MPCoreNetwork.isMPSession() or MPCoreNetwork.isGoingMPSession() end)
+    return ok and yes and true or false
+end
+
+-- BeamMP leaves them off after the server, the next drive would start without them
+local function restoreMods()
+    if not leftServer or inSession() then return end
+    leftServer = false
+    for name in pairs(switchedOff) do
+        log("I", "beamlore.bridge", "Switching on again after the server: " .. name)
+        local ok, err = pcall(core_modmanager.activateMod, name)
+        if not ok then log("E", "beamlore.bridge", "Could not switch on " .. name .. ": " .. tostring(err)) end
+    end
+    switchedOff = {}
 end
 
 local function getGameState()
@@ -409,10 +449,15 @@ local function processCommands()
                     }
                     beammpConnectRetries = 0
                     beammpConnectDelay = 0
+                    askedForLogin = false
                 end
             end
         end
     end
+
+    -- The game reloads its scripts after a server with mods and forgets the ids.
+    -- A command left in the file would then join the server again.
+    if #data.commands > 0 then writeFile(commandsPath, noCommands) end
 
     -- Remember only ids that are still in the file, so nothing runs twice
     local current = {}
@@ -428,7 +473,7 @@ function M.onExtensionLoaded()
     ensureBridgeFolder()
     -- The game only sees files it knew at the start or wrote itself, so the file has to exist early
     if not FS:fileExists(commandsPath) then
-        writeFile(commandsPath, '{"timestamp":0,"commands":[]}')
+        writeFile(commandsPath, noCommands)
     end
     hookBeamMPUI()
     log("I", "beamlore.bridge", "Bridge initialized, writing to: " .. statusPath)
@@ -451,6 +496,7 @@ end
 
 function M.onUpdate(dtReal, dtSim, dtRaw)
     hookBeamMPUI()
+    restoreMods()
     timer = timer + dtReal
     if timer >= updateInterval then
         timer = 0
@@ -469,7 +515,15 @@ end
 
 function M.onBeamMPServerLeave()
     resetMPCache()
+    leftServer = true
     writeStatus(true)
+end
+
+function M.onModDeactivated(mod)
+    if type(mod) ~= "table" or not mod.modname or not inSession() then return end
+    if mod.modname == "beamlore_companion" or mod.dirname == "/mods/beamlore/" then
+        switchedOff[mod.modname] = true
+    end
 end
 
 function M.onClientStartMission()

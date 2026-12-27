@@ -3,7 +3,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api } from "../lib/api";
 import { checkForUpdate, installUpdate } from "../lib/update";
 import { SOURCE, visit } from "../lib/pick";
-import { attempt, loadLibrary, loadSetup, toast, useStore } from "../lib/store";
+import { attempt, installBeammp, loadLibrary, loadSetup, toast, useStore } from "../lib/store";
 import { Button, Toggle } from "../ui/kit";
 
 function Item({ title, text, children, bad }: { title: string; text: string; children: ReactNode; bad?: boolean }) {
@@ -29,6 +29,7 @@ export function Settings() {
   const setup = useStore((s) => s.setup)!;
   const running = useStore((s) => s.game.running);
   const update = useStore((s) => s.update);
+  const installing = useStore((s) => s.installingBeammp);
 
   const change = async (action: () => Promise<void>, done?: string) => {
     if (await attempt(async () => (await action(), true), "The setting was not changed")) {
@@ -62,7 +63,8 @@ export function Settings() {
             </Button>
           </Item>
           <Item title="BeamMP" text={setup.beammp ? [setup.beammp, setup.beammpVersion].filter(Boolean).join(", version ") : "Not found. Only needed for multiplayer"}>
-            <Button onClick={() => pickExe("Choose BeamMP-Launcher.exe", api.setBeammpPath)}>Change</Button>
+            {!setup.beammp && <Button disabled={installing} onClick={installBeammp}>{installing ? "Installing" : "Install"}</Button>}
+            <Button kind={setup.beammp ? undefined : "quiet"} onClick={() => pickExe("Choose BeamMP-Launcher.exe", api.setBeammpPath)}>Change</Button>
           </Item>
           <Item
             title="Beamlore in the game"
@@ -70,6 +72,11 @@ export function Settings() {
           >
             <Toggle on={setup.companion} disabled={running || !setup.userFolder} label="Beamlore in the game" onChange={(on) => change(() => api.setCompanion(on))} />
           </Item>
+          {setup.discord !== null && (
+            <Item title="Discord" text="Shows your car, map, server and crashes on your profile while you play">
+              <Toggle on={setup.discord} label="Show on Discord" onChange={(on) => change(() => api.setDiscord(on))} />
+            </Item>
+          )}
         </Group>
         <Group title="Folders">
           <Item title="Mod library" text="Every mod you added. Zip files you put here show up by themselves">

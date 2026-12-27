@@ -1,4 +1,4 @@
-use super::{beammp, bridge, logs, profiles};
+use super::{beammp, bridge, discord, logs, profiles};
 use crate::core::*;
 use crate::models::Settings;
 use serde::Serialize;
@@ -161,8 +161,12 @@ pub struct Setup {
     user_folder_is_custom: bool,
     companion: bool,
     companion_version: Option<String>,
+    /// Missing when this build cannot talk to Discord
+    discord: Option<bool>,
     beammp: Option<String>,
     beammp_version: Option<String>,
+    /// Beamlore can fetch BeamMP by itself here
+    beammp_installable: bool,
     thumbs: String,
 }
 
@@ -180,8 +184,10 @@ pub fn get_setup() -> Res<Setup> {
         exe_is_custom: s.game_exe.is_some(),
         user_folder_is_custom: s.user_folder.is_some(),
         companion: s.companion,
+        discord: discord::setting(),
         beammp_version: beammp.as_ref().and_then(|_| beammp::installed_version()),
         beammp: beammp.map(text),
+        beammp_installable: cfg!(windows),
         thumbs: text(sub_dir("thumbs")?),
     })
 }
@@ -233,7 +239,7 @@ fn process_names() -> String {
     #[cfg(not(windows))]
     let cmd = {
         let mut c = Command::new("ps");
-        c.args(["-A", "-o", "args="]);
+        c.args(["-A", "-o", "pid=,args="]);
         c
     };
     let mut cmd = cmd;
@@ -242,6 +248,16 @@ fn process_names() -> String {
 
 fn game_in(list: &str) -> bool {
     list.contains("beamng.drive.x64") || list.contains("beamng.drive.exe")
+}
+
+/// The first plain number in a line is the process id, on Windows and on Linux
+fn pid_in(list: &str) -> Option<u32> {
+    let line = list.lines().filter(|l| game_in(l)).max_by_key(|l| l.contains("beamng.drive.x64"))?;
+    line.split(|c: char| !c.is_ascii_alphanumeric()).find_map(|word| word.parse().ok())
+}
+
+pub fn running_pid() -> Option<u32> {
+    pid_in(&process_names())
 }
 
 #[derive(Serialize)]
@@ -348,5 +364,13 @@ mod tests {
     fn recognises_the_running_game() {
         assert!(game_in("\"beamng.drive.x64.exe\",\"123\""));
         assert!(!game_in("\"beammp-launcher.exe\",\"123\""));
+    }
+
+    #[test]
+    fn finds_the_process_of_the_game() {
+        let windows = "\"beamng.drive.exe\",\"11\",\"console\",\"1\",\"9.120 k\"\r\n\"beamng.drive.x64.exe\",\"4242\",\"console\",\"1\",\"3.120.000 k\"";
+        assert_eq!(pid_in(windows), Some(4242));
+        assert_eq!(pid_in("   77 bash\n  815 z:\\games\\bin64\\beamng.drive.x64.exe -x 3"), Some(815));
+        assert_eq!(pid_in("\"beammp-launcher.exe\",\"123\""), None);
     }
 }

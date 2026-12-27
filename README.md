@@ -16,8 +16,9 @@ Updates load by themselves. Press **Restart to update** when it shows up.
 - **Profiles**: one set of mods for rally, another for drifting
 - **Conflicts**: shows which mods change the same files
 - **Finds mods**: in Downloads and loose ones in the game folder
-- **Servers**: search BeamMP, press Join
+- **Servers**: search BeamMP, press Join. Beamlore installs BeamMP for you
 - **Share**: one file holds a profile and its mods
+- **Discord**: your profile shows car, map, server and crashes
 - **Log**: BeamNG errors, readable
 - **The car**: click it, it dents
 

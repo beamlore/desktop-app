@@ -26,40 +26,42 @@ const FILES: &[(&str, &[u8])] = bundled! {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct LevelInfo {
-    name: Option<String>,
-    is_loaded: bool,
+    pub name: Option<String>,
+    pub is_loaded: bool,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct VehicleInfo {
-    name: Option<String>,
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct MultiplayerInfo {
-    is_online: bool,
-    is_connecting: bool,
-    server_name: Option<String>,
-    players: Option<u32>,
-    max_players: Option<u32>,
+    pub is_online: bool,
+    pub is_connecting: bool,
+    /// The game was started through BeamMP
+    pub beammp_loaded: bool,
+    pub server_name: Option<String>,
+    pub players: Option<u32>,
+    pub max_players: Option<u32>,
     ping: Option<u32>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Session {
-    distance: f64,
+    pub distance: f64,
     top_speed: f64,
-    crashes: f64,
+    pub crashes: f64,
     hardest: f64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Drive {
-    session: Session,
+    pub session: Session,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -68,10 +70,10 @@ pub struct GameStatus {
     pub connected: bool,
     timestamp: i64,
     game_state: Option<String>,
-    level: Option<LevelInfo>,
-    vehicle: Option<VehicleInfo>,
-    multiplayer: Option<MultiplayerInfo>,
-    drive: Option<Drive>,
+    pub level: Option<LevelInfo>,
+    pub vehicle: Option<VehicleInfo>,
+    pub multiplayer: Option<MultiplayerInfo>,
+    pub drive: Option<Drive>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -126,6 +128,12 @@ pub fn write_profile(name: &str, mods: usize) -> Res<()> {
     write_json(&bridge_dir()?.join("profile.json"), &serde_json::json!({ "name": name, "mods": mods }))
 }
 
+/// How many mods the last launch handed to the game
+pub fn loaded_mods() -> u64 {
+    let read = || read_json::<serde_json::Value>(&game::user_dir()?.join("beamlore").join("profile.json"));
+    read().ok().and_then(|p| p.get("mods")?.as_u64()).unwrap_or(0)
+}
+
 /// Old commands must not run again in a new game session.
 pub fn clear_commands() {
     if let Ok(dir) = game::user_dir() {
@@ -163,14 +171,24 @@ pub fn install() -> Res<()> {
     if zip_version(&path) != version_in(FILES[0].1) {
         write_zip(&path)?;
     }
-    edit_game_db(&mods, |list| match list.get_mut("beamlore_companion").and_then(|c| c.get_mut("active")) {
-        Some(active) if *active != true => {
-            *active = true.into();
-            true
-        }
-        _ => false,
-    });
+    switch_on(&mods);
     Ok(())
+}
+
+/// Joining a server makes BeamMP switch off every mod the server does not have,
+/// and the game remembers that. What Beamlore handed over has to load again.
+pub fn switch_on(mods: &Path) {
+    edit_game_db(mods, |list| {
+        let mut changed = false;
+        for (name, entry) in list.iter_mut() {
+            let ours = name == "beamlore_companion" || entry["dirname"].as_str().is_some_and(|d| d.trim_matches('/').eq_ignore_ascii_case("mods/beamlore"));
+            if ours && entry["active"] == false {
+                entry["active"] = true.into();
+                changed = true;
+            }
+        }
+        changed
+    });
 }
 
 fn edit_game_db(mods: &Path, edit: impl FnOnce(&mut serde_json::Map<String, serde_json::Value>) -> bool) {
@@ -207,6 +225,23 @@ mod tests {
         assert!(s.multiplayer.is_none());
         let s: GameStatus = serde_json::from_str(r#"{"connected":true,"timestamp":1,"multiplayer":{"isOnline":true,"serverName":"CaRP","players":14,"maxPlayers":20,"ping":32}}"#).unwrap();
         assert_eq!(s.multiplayer.unwrap().players, Some(14));
+    }
+
+    #[test]
+    fn switches_on_what_beammp_switched_off() {
+        let mods = std::env::temp_dir().join(format!("beamlore-db-{}", new_id()));
+        std::fs::create_dir_all(&mods).unwrap();
+        let db = mods.join("db.json");
+        let text = r#"{"header":{"version":1.1},"mods":{"beamlore_companion":{"active":false,"dirname":"/mods/"},"beamlorecar":{"active":false,"dirname":"/mods/beamlore/"},
+            "own":{"active":false,"dirname":"/mods/repo/"},"odd":7}}"#;
+        std::fs::write(&db, text).unwrap();
+        switch_on(&mods);
+        let after: serde_json::Value = read_json(&db).unwrap();
+        assert_eq!(after["mods"]["beamlore_companion"]["active"], true);
+        assert_eq!(after["mods"]["beamlorecar"]["active"], true);
+        assert_eq!(after["mods"]["own"]["active"], false);
+        assert_eq!((&after["mods"]["odd"], &after["header"]["version"]), (&7.into(), &1.1.into()));
+        std::fs::remove_dir_all(mods).unwrap();
     }
 
     #[test]
