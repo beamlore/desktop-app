@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { api, type Conflict, type FoundMod, type GameState, type Mod, type Profile, type Server, type Setup } from "./api";
 import { count } from "./format";
 
@@ -27,6 +28,7 @@ interface State {
   /** The pointer is on the launch button */
   aiming: boolean;
   importing: boolean;
+  installingBeammp: boolean;
   /** A newer Beamlore. Ready means it is downloaded and waits for a restart */
   update: { version: string; ready: boolean } | null;
   toasts: Toast[];
@@ -46,6 +48,7 @@ export const useStore = create<State>(() => ({
   starting: false,
   aiming: false,
   importing: false,
+  installingBeammp: false,
   update: null,
   toasts: [],
 }));
@@ -199,6 +202,9 @@ export async function launch(multiplayer: boolean, server?: Server) {
   );
   if (!report) return set({ starting: false });
   if (report.firstStart) toast("First start of BeamNG", { detail: "It sets itself up now. Your mods load from the next start on" });
+  else if (server && !get().setup?.companion) {
+    toast("BeamMP opens without joining", { detail: `Turn on "Beamlore in the game" in the settings, or pick ${server.name} in BeamMP`, bad: true });
+  }
   if (report.missing.length) {
     toast(`Started without ${count(report.missing.length, "missing mod")}`, { detail: report.missing.join(", "), bad: true });
   }
@@ -212,8 +218,18 @@ export async function join(server: Server) {
   if (!game.running) return launch(true, server);
   const joined = await attempt(() => api.joinRunning({ ip: server.ip, port: server.port, name: server.name }), "Could not join");
   if (joined === undefined) return;
-  if (joined) toast(`Joining ${server.name}`);
+  if (joined === "joining") toast(`Joining ${server.name}`);
+  else if (joined === "singlePlayer") toast("Close BeamNG first", { detail: "It runs in single player. Press Join again and it starts with BeamMP", bad: true });
   else toast("Close BeamNG first", { detail: "The running game is not connected to Beamlore, so it has to start again", bad: true });
+}
+
+export async function installBeammp() {
+  if (get().installingBeammp) return;
+  if (!get().setup?.beammpInstallable) return void attempt(() => openUrl("https://beammp.com/"), "The page did not open");
+  set({ installingBeammp: true });
+  const done = await attempt(async () => (await api.installBeammp(), await loadSetup(), true), "BeamMP was not installed");
+  set({ installingBeammp: false });
+  if (done) toast("BeamMP is installed", { detail: "It asks you to sign in or play as a guest the first time" });
 }
 
 export async function poll() {

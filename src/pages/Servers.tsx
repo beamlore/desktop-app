@@ -5,8 +5,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { api, type Server } from "../lib/api";
 import { count, size } from "../lib/format";
-import { BEAMMP, visit } from "../lib/pick";
-import { join, useStore } from "../lib/store";
+import { installBeammp, join, useStore } from "../lib/store";
 import { Button, Empty, Filter, IconButton, SearchField } from "../ui/kit";
 
 const ROW = 48;
@@ -42,6 +41,7 @@ export function Servers() {
   const { favorites } = useFavourites();
   const beammp = useStore((s) => s.setup?.beammp);
   const busy = useStore((s) => s.starting);
+  const installing = useStore((s) => s.installingBeammp);
   const [query, setQuery] = useState("");
   const [show, setShow] = useState<Show>("open");
   const [selected, setSelected] = useState<Server | null>(null);
@@ -100,7 +100,7 @@ export function Servers() {
             <h2 className="text-2xl leading-tight break-words select-text">{current.name}</h2>
             <p className="mt-2 text-lg text-[#c0cfe4]">{current.map}</p>
             <div className="mt-5 flex items-center gap-2">
-              {beammp ? <Button big kind="light" disabled={busy} className="min-w-32" onClick={() => void join(current)}>Join</Button> : <Button big onClick={() => visit(BEAMMP)}>Get BeamMP to join</Button>}
+              {beammp ? <Button big kind="light" disabled={busy} className="min-w-32" onClick={() => void join(current)}>Join</Button> : <Button big disabled={installing} onClick={installBeammp}>{installing ? "Installing BeamMP" : "Install BeamMP to join"}</Button>}
               <IconButton label={isFavourite(current, favorites) ? "Remove favourite" : "Favourite"} aria-pressed={isFavourite(current, favorites)} onClick={() => star(current)} className={clsx("size-12", isFavourite(current, favorites) && "text-xenon")}>
                 <Star size={20} fill={isFavourite(current, favorites) ? "currentColor" : "none"} />
               </IconButton>

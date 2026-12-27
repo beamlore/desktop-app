@@ -32,8 +32,12 @@ export interface Setup {
   userFolderIsCustom: boolean;
   companion: boolean;
   companionVersion: string | null;
+  /** Null when this build has no Discord application */
+  discord: boolean | null;
   beammp: string | null;
   beammpVersion: string | null;
+  /** Beamlore can fetch BeamMP by itself on this system */
+  beammpInstallable: boolean;
   thumbs: string;
 }
 
@@ -111,6 +115,7 @@ export const api = {
   setUserFolder: (path: string | null) => invoke<void>("set_user_folder", { path }),
   setBeammpPath: (path: string | null) => invoke<void>("set_beammp_path", { path }),
   setCompanion: (on: boolean) => invoke<void>("set_companion", { on }),
+  setDiscord: (on: boolean) => invoke<void>("set_discord", { on }),
   openPlace: (place: "library" | "mods" | "game" | "data") => invoke<void>("open_place", { place }),
   pollGame: () => invoke<GameState>("poll_game"),
   launch: (profileId: string, multiplayer: boolean, server?: Target) =>
@@ -135,7 +140,8 @@ export const api = {
   importProfile: (path: string) => invoke<Profile>("import_profile", { path }),
 
   servers: () => invoke<Server[]>("get_servers"),
-  joinRunning: (server: Target) => invoke<boolean>("join_running", { server }),
+  joinRunning: (server: Target) => invoke<"joining" | "singlePlayer" | "silent">("join_running", { server }),
+  installBeammp: () => invoke<void>("install_beammp"),
 
   appLog: () => invoke<LogEntry[]>("get_app_log"),
   clearAppLog: () => invoke<void>("clear_app_log"),

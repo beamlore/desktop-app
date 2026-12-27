@@ -3,7 +3,7 @@ mod commands;
 mod core;
 mod models;
 
-use commands::{beammp, bridge, game, library, logs, profiles};
+use commands::{beammp, bridge, discord, game, library, logs, profiles};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -11,6 +11,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(|_| {
+            discord::start();
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             game::get_setup,
             game::set_game_exe,
@@ -35,8 +39,10 @@ pub fn run() {
             profiles::import_profile,
             beammp::set_beammp_path,
             beammp::get_servers,
+            beammp::install_beammp,
             beammp::join_running,
             bridge::set_companion,
+            discord::set_discord,
             logs::get_app_log,
             logs::clear_app_log,
             logs::get_game_log,

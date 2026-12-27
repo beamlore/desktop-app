@@ -84,10 +84,11 @@ pub struct Settings {
     pub game_exe: Option<String>,
     pub user_folder: Option<String>,
     pub companion: bool,
+    pub discord: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { game_exe: None, user_folder: None, companion: true }
+        Self { game_exe: None, user_folder: None, companion: true, discord: true }
     }
 }

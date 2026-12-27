@@ -230,6 +230,7 @@ pub fn sync(id: &str, multiplayer: bool) -> Res<SyncReport> {
     super::beammp::set_enabled(&game_mods, multiplayer)?;
     let files: Vec<String> = mods.iter().map(|m| m.file_name.clone()).collect();
     link_mods(&files, &library_dir()?, &game_mods.join("beamlore"))?;
+    super::bridge::switch_on(&game_mods);
 
     let mut data = load()?;
     let profile = find(&mut data, id)?;

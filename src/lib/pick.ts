@@ -10,5 +10,4 @@ export async function pickMods() {
 export const visit = (url: string) => attempt(() => openUrl(url), "The page did not open");
 
 export const REPOSITORY = "https://www.beamng.com/resources/";
-export const BEAMMP = "https://beammp.com/";
 export const SOURCE = "https://github.com/beamlore/desktop-app";
