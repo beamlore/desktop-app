@@ -18,6 +18,7 @@ Updates load by themselves. Press **Restart to update** when it shows up.
 - **Finds mods**: in Downloads and loose ones in the game folder
 - **Servers**: search BeamMP, press Join. Beamlore installs BeamMP for you
 - **Share**: one file holds a profile and its mods
+- **VR**: one switch next to the launch button, in single player and on servers
 - **Discord**: your profile shows car, map, server and crashes
 - **Log**: BeamNG errors, readable
 - **The car**: click it, it dents

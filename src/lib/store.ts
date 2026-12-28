@@ -205,12 +205,19 @@ export async function launch(multiplayer: boolean, server?: Server) {
   else if (server && !get().setup?.companion) {
     toast("BeamMP opens without joining", { detail: `Turn on "Beamlore in the game" in the settings, or pick ${server.name} in BeamMP`, bad: true });
   }
+  if (!report.firstStart && get().setup?.vr && !get().setup?.companion) {
+    toast("Turn on VR in the game", { detail: "Press Ctrl and 0 on the number pad" });
+  }
   if (report.missing.length) {
     toast(`Started without ${count(report.missing.length, "missing mod")}`, { detail: report.missing.join(", "), bad: true });
   }
   clearTimeout(giveUp);
   giveUp = setTimeout(() => set({ starting: false }), 90_000);
   void loadLibrary().catch(() => {});
+}
+
+export async function setVr(on: boolean) {
+  await attempt(async () => (await api.setVr(on), await loadSetup()), "The setting was not changed");
 }
 
 export async function join(server: Server) {

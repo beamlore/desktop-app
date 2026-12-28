@@ -85,10 +85,11 @@ pub struct Settings {
     pub user_folder: Option<String>,
     pub companion: bool,
     pub discord: bool,
+    pub vr: bool,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { game_exe: None, user_folder: None, companion: true, discord: true }
+        Self { game_exe: None, user_folder: None, companion: true, discord: true, vr: false }
     }
 }
