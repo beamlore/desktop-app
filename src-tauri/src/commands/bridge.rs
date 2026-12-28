@@ -123,6 +123,11 @@ pub fn queue_connect(server: Server) -> Res<()> {
     queue("beammp_connect", serde_json::to_value(server).map_err(err)?)
 }
 
+/// The mod puts the picture on the headset once the game is up.
+pub fn queue_vr() -> Res<()> {
+    queue("start_vr", serde_json::json!({}))
+}
+
 /// Lets the mod greet with the name of the profile.
 pub fn write_profile(name: &str, mods: usize) -> Res<()> {
     write_json(&bridge_dir()?.join("profile.json"), &serde_json::json!({ "name": name, "mods": mods }))

@@ -34,6 +34,8 @@ export interface Setup {
   companionVersion: string | null;
   /** Null when this build has no Discord application */
   discord: boolean | null;
+  /** Start in VR. Null on a PC without VR software */
+  vr: boolean | null;
   beammp: string | null;
   beammpVersion: string | null;
   /** Beamlore can fetch BeamMP by itself on this system */
@@ -116,6 +118,7 @@ export const api = {
   setBeammpPath: (path: string | null) => invoke<void>("set_beammp_path", { path }),
   setCompanion: (on: boolean) => invoke<void>("set_companion", { on }),
   setDiscord: (on: boolean) => invoke<void>("set_discord", { on }),
+  setVr: (on: boolean) => invoke<void>("set_vr", { on }),
   openPlace: (place: "library" | "mods" | "game" | "data") => invoke<void>("open_place", { place }),
   pollGame: () => invoke<GameState>("poll_game"),
   launch: (profileId: string, multiplayer: boolean, server?: Target) =>

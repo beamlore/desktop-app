@@ -149,6 +149,31 @@ fn game_exe() -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// The VR software that is set as the default for games, SteamVR for example
+#[cfg(windows)]
+fn vr_ready() -> bool {
+    use winreg::{RegKey, enums::*};
+    RegKey::predef(HKEY_LOCAL_MACHINE)
+        .open_subkey("SOFTWARE\\Khronos\\OpenXR\\1")
+        .and_then(|k| k.get_value::<String, _>("ActiveRuntime"))
+        .is_ok_and(|p| Path::new(&p).is_file())
+}
+
+/// Steam starts the game there, without a way to choose the renderer
+#[cfg(not(windows))]
+fn vr_ready() -> bool {
+    false
+}
+
+/// BeamNG recommends Vulkan for VR. The BeamMP launcher hands on what follows the dashes.
+fn launch_args(multiplayer: bool, vr: bool) -> &'static [&'static str] {
+    match (vr, multiplayer) {
+        (false, _) => &[],
+        (true, false) => &["-gfx", "vk"],
+        (true, true) => &["--", "-gfx", "vk"],
+    }
+}
+
 // ---- Commands
 
 #[derive(Serialize)]
@@ -167,6 +192,8 @@ pub struct Setup {
     beammp_version: Option<String>,
     /// Beamlore can fetch BeamMP by itself here
     beammp_installable: bool,
+    /// Start in VR, missing on a PC without VR software
+    vr: Option<bool>,
     thumbs: String,
 }
 
@@ -188,6 +215,7 @@ pub fn get_setup() -> Res<Setup> {
         beammp_version: beammp.as_ref().and_then(|_| beammp::installed_version()),
         beammp: beammp.map(text),
         beammp_installable: cfg!(windows),
+        vr: vr_ready().then_some(s.vr),
         thumbs: text(sub_dir("thumbs")?),
     })
 }
@@ -201,6 +229,11 @@ pub fn set_game_exe(path: Option<String>) -> Res<()> {
         }
     }
     change_settings(|s| s.game_exe = path)
+}
+
+#[tauri::command(async)]
+pub fn set_vr(on: bool) -> Res<()> {
+    change_settings(|s| s.vr = on)
 }
 
 #[tauri::command(async)]
@@ -290,6 +323,7 @@ fn start(profile_id: &str, multiplayer: bool, server: Option<bridge::Server>) ->
     } else {
         game_exe().ok_or("BeamNG.drive was not found. Choose the game in the settings")?
     };
+    let vr = settings().vr && vr_ready();
     // Before its first start the game has no folder for mods yet, it creates that itself
     let report = if user_dir().is_err() {
         profiles::SyncReport { first_start: true, ..Default::default() }
@@ -298,6 +332,9 @@ fn start(profile_id: &str, multiplayer: bool, server: Option<bridge::Server>) ->
         bridge::clear_commands();
         if settings().companion {
             bridge::install()?;
+            if vr {
+                bridge::queue_vr()?;
+            }
         }
         if let Some(s) = server {
             bridge::queue_connect(s)?;
@@ -306,6 +343,7 @@ fn start(profile_id: &str, multiplayer: bool, server: Option<bridge::Server>) ->
     };
 
     let mut cmd = Command::new(&program);
+    cmd.args(launch_args(multiplayer, vr));
     if let Some(dir) = program.parent() {
         cmd.current_dir(dir);
     }
@@ -321,13 +359,22 @@ fn start(profile_id: &str, multiplayer: bool, server: Option<bridge::Server>) ->
         cmd.arg(format!("steam://rungameid/{STEAM_APP}"));
     }
     cmd.spawn().map_err(|e| format!("The game could not be started: {e}"))?;
-    logs::info(format!("Launched with {} mods{}", report.mods, if multiplayer { " in BeamMP" } else { "" }));
+    logs::info(format!("Launched with {} mods{}{}", report.mods, if multiplayer { " in BeamMP" } else { "" }, if vr { " in VR" } else { "" }));
     Ok(report)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn vr_needs_vulkan_with_and_without_beammp() {
+        assert!(launch_args(false, false).is_empty() && launch_args(true, false).is_empty());
+        assert_eq!(launch_args(false, true), ["-gfx", "vk"]);
+        assert_eq!(launch_args(true, true), ["--", "-gfx", "vk"]);
+        // Settings from before the switch existed
+        assert!(!serde_json::from_str::<Settings>(r#"{"companion":true}"#).unwrap().vr);
+    }
 
     #[test]
     fn reads_steam_library_folders() {

@@ -2,8 +2,8 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { ChevronUp, Loader2 } from "lucide-react";
 import { api } from "../lib/api";
 import { count } from "../lib/format";
-import { activate, activeProfile, attempt, launch, loadSetup, useStore } from "../lib/store";
-import { Button, Menu } from "./kit";
+import { activate, activeProfile, attempt, launch, loadSetup, setVr, useStore } from "../lib/store";
+import { Button, Menu, Toggle } from "./kit";
 
 /** Always at the bottom: what will load, and the button that starts it */
 export function LaunchBar() {
@@ -59,6 +59,12 @@ export function LaunchBar() {
           ))}
         <p role="status" className={running ? "truncate text-xenon" : "truncate text-mist"}>{line}</p>
       </div>
+      {found && s.setup?.vr != null && !running && !s.starting && (
+        <div className="ml-4 flex shrink-0 items-center gap-1">
+          <span aria-hidden className={s.setup.vr ? "font-semibold text-ice" : "font-semibold text-mist"}>VR</span>
+          <Toggle on={s.setup.vr} label="Start in VR" onChange={(on) => void setVr(on)} />
+        </div>
+      )}
       {found && s.setup?.beammp && !running && !s.starting && (
         <Button kind="quiet" big className="mx-2 hover:bg-transparent" onClick={() => launch(true)}>Launch BeamMP</Button>
       )}

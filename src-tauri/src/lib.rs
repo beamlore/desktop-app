@@ -43,6 +43,7 @@ pub fn run() {
             beammp::join_running,
             bridge::set_companion,
             discord::set_discord,
+            game::set_vr,
             logs::get_app_log,
             logs::clear_app_log,
             logs::get_game_log,

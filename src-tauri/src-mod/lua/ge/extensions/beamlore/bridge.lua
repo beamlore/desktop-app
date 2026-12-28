@@ -15,6 +15,10 @@ local beammpConnectMaxRetries = 30
 local beammpConnectDelay = 0
 local askedForLogin = false
 
+local vrTries = nil -- counts while the headset still has to be switched on
+local vrMaxTries = 2 -- the game shows its own error each time
+local vrWait = 0
+
 local switchedOff = {} -- our mods that BeamMP took out for a server
 local leftServer = false
 
@@ -209,6 +213,28 @@ local function tryBeamMPConnect()
     end
 
     return ok
+end
+
+-- SteamVR may still be starting, so one failed try does not mean much
+local function tryStartVR(dt)
+    if not vrTries then return end
+    vrWait = vrWait - dt
+    if vrWait > 0 then return end
+
+    vrTries = vrTries + 1
+    vrWait = 25
+    local ok, on = pcall(function()
+        if not OpenXR.getEnable() then extensions.render_openxr.setStateUI("enabled") end
+        return OpenXR.getEnable()
+    end)
+    if ok and on then
+        log("I", "beamlore.bridge", "VR is on")
+        vrTries = nil
+    elseif not ok or vrTries >= vrMaxTries then
+        log("W", "beamlore.bridge", "VR did not start: " .. tostring(on))
+        notify("error", "VR did not start", "Turn on your headset, then press Ctrl and 0 on the number pad", 15000)
+        vrTries = nil
+    end
 end
 
 local function inSession()
@@ -451,6 +477,9 @@ local function processCommands()
                     beammpConnectDelay = 0
                     askedForLogin = false
                 end
+            elseif cmd.type == "start_vr" then
+                vrTries = 0
+                vrWait = 3
             end
         end
     end
@@ -497,6 +526,7 @@ end
 function M.onUpdate(dtReal, dtSim, dtRaw)
     hookBeamMPUI()
     restoreMods()
+    tryStartVR(dtReal)
     timer = timer + dtReal
     if timer >= updateInterval then
         timer = 0
